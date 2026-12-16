@@ -54,6 +54,8 @@
   .row { margin: 4px 0; } .row button { width: 100%; text-align: left; }
   .row button.dis { background: #345; color: #9ab; }
   .panel .big { width: 100%; margin: 5px 0; padding: 12px; font-size: 15px; }
+  input.txt { width: 100%; padding: 10px; font-size: 16px; border-radius: 6px; border: 2px solid #4a5; background: #0d1020; color: #fff; text-transform: uppercase; margin: 4px 0; }
+  .note { font-size: 12px; color: #9cf; margin: 6px 0; }
   #rotate { position: fixed; inset: 0; z-index: 50; background: #000; display: none; align-items: center; justify-content: center; text-align: center; font-size: 20px; padding: 20px; }
 </style>
 </head>
@@ -75,7 +77,14 @@
 <div class="overlay" id="pause"><div class="panel"><h3 style="margin:4px 0 8px">Пауза</h3>
 <button class="big" id="pResume">Продолжить</button><button class="big" id="pSave">Сохранить</button><button class="big" id="pQuit">Выйти из игры</button>
 <div style="font-size:12px;color:#9ab;margin-top:6px">Управление: левая часть экрана - джойстик, правая - обзор. ПК: WASD, мышь, Пробел, E, R, G, B, V, 1-8, Esc.</div></div></div>
+<div class="overlay" id="menu"><div class="panel"><h2 style="margin:4px 0 4px">City Wars 3D</h2><div id="menuHead" style="margin-bottom:8px"></div><div id="menuBody"></div></div></div>
+<div class="overlay" id="lobby"><div class="panel"><h3 style="margin:4px 0 8px" id="lobbyHead"></h3><div id="lobbyBody"></div></div></div>
+<div class="overlay" id="dia"><div class="panel"><h3 style="margin:4px 0 8px">Алмазная прокачка</h3><div id="diaHead" style="margin-bottom:8px"></div><div id="diaBody"></div></div></div>
+<div class="overlay" id="levels"><div class="panel"><h3 style="margin:4px 0 8px">Выберите уровень сложности</h3><div id="levelList"></div>
+<div style="font-size:12px;color:#9ab;margin-top:6px">Пройдите уровень (уничтожьте красную башню) - откроется следующий. Прогресс сохраняется.</div></div></div>
+<div class="overlay" id="end"><div class="panel"><h3 id="endText" style="white-space:pre-line"></h3><button class="big" id="endBtn">К выбору уровня</button></div></div>
 <div id="rotate">📱 Поверните телефон горизонтально</div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module" src="game.js"></script>
 </body>
 </html>

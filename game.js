@@ -22,6 +22,22 @@ const GRENADE_MAX = 5, GRENADE_PRICE = 60, GRENADE_DMG = 80, GRENADE_RADIUS = 5;
 const INCOME_RATES = [0, 1, 3, 6, 10, 15];
 const KILLER_CHANCE = 0.15, KILLER_AGGRO = 24;
 const ENEMY = { blue: 'red', red: 'blue' };
+const DIFFS = [   // уровни сложности: hp/dmg врагов, прочность красной башни, скорость спавна, лимит врагов, урон по игроку, убийцы, полиция, награды
+  { name: 'Лёгкий',        desc: 'слабые враги',            hp: .8,  dmg: .7,  tower: .6,  spawn: 1.3, cap: 10, taken: .7,  killer: .08, police: .7, reward: .8 },
+  { name: 'Средний',       desc: 'обычная игра',            hp: 1,   dmg: 1,   tower: 1,   spawn: 1,   cap: 14, taken: 1,   killer: .15, police: 1,  reward: 1 },
+  { name: 'Сложный',       desc: 'враги сильнее и чаще',    hp: 1.3, dmg: 1.3, tower: 1.4, spawn: .8,  cap: 18, taken: 1.25, killer: .2, police: 1.2, reward: 1.3 },
+  { name: 'Очень сложный', desc: 'толпы и злая полиция',    hp: 1.7, dmg: 1.7, tower: 1.9, spawn: .65, cap: 22, taken: 1.5, killer: .28, police: 1.5, reward: 1.7 },
+  { name: 'Кошмар',        desc: 'выживает сильнейший',     hp: 2.2, dmg: 2.2, tower: 2.5, spawn: .5,  cap: 28, taken: 1.9, killer: .4, police: 1.8, reward: 2.2 },
+];
+let D = DIFFS[0];
+const DUPS = {   // алмазная прокачка (постоянная): цены по уровням в алмазах
+  hp:    { name: 'Живучесть',        desc: '+20 макс. HP',            costs: [3, 5, 8, 12, 20] },
+  dmg:   { name: 'Мощь',             desc: '+10% урона',              costs: [3, 5, 8, 12, 20] },
+  spd:   { name: 'Ловкость',         desc: '+0.4 скорость',           costs: [2, 4, 6, 9, 14] },
+  cash:  { name: 'Жадность',         desc: '+10% сантов за награды',  costs: [4, 6, 10, 15, 25] },
+  start: { name: 'Стартовый капитал', desc: '+100 сантов в начале игры', costs: [2, 3, 5, 8, 12] },
+};
+const DIA_FIRST = [3, 5, 8, 12, 20], EXCHANGE = 1500;
 
 /* ======================= данные ======================= */
 const UNIT_TYPES = {
@@ -97,15 +113,15 @@ const S = {
   santy: 50, hp: 100, maxHp: 100, wanted: 0,
   up: { hp: 0, dmg: 0, speed: 0, armor: 0, tower: 0, army: 0 },
   owned: ['fists', 'pistol'], ammo: { pistol: { mag: 12, reserve: 60 } },
-  skin: 0, skins: [0], wskin: 0, wskins: [0], income: 0, grenades: GRENADE_MAX,
+  skin: 0, skins: [0], wskin: 0, wskins: [0], income: 0, grenades: GRENADE_MAX, unlocked: 1, diamonds: 5, dup: { hp: 0, dmg: 0, spd: 0, cash: 0, start: 0 }, cleared: [false, false, false, false, false],
 };
-const R = { t: 0, hour: 9, slot: 1, prevSlot: 1, third: false, menu: false, paused: false, dead: false, over: false,
+const R = { t: 0, hour: 9, slot: 1, prevSlot: 1, third: false, level: 0, levelChosen: false, menu: false, paused: true, dead: false, over: false, actor: 0,
   gunCd: 0, nadeCd: 0, reloadT: 0, reloadName: null, lastShot: -99, msgT: 0, saveT: 30, policeT: 2, alertT: -99, flash: 0, driving: null };
 const SAVE_KEY = 'citywars3d_save_v1';
 function saveGame() {
   try {
     const raw = JSON.stringify({ santy: S.santy, up: S.up, owned: S.owned, ammo: S.ammo, skin: S.skin, skins: S.skins,
-      wskin: S.wskin, wskins: S.wskins, income: S.income, grenades: S.grenades });
+      wskin: S.wskin, wskins: S.wskins, income: S.income, grenades: S.grenades, unlocked: S.unlocked, diamonds: S.diamonds, dup: S.dup, cleared: S.cleared });
     localStorage.setItem(SAVE_KEY, raw);
     if (TG && TG.CloudStorage && TG.CloudStorage.setItem) TG.CloudStorage.setItem(SAVE_KEY, raw.length < 4000 ? raw : '');
     return true;
@@ -129,9 +145,16 @@ function loadGame() {
     S.wskin = S.wskins.includes(d.wskin) ? d.wskin : 0;
     S.income = Math.round(n(d.income, 0, MAX_LVL, 0));
     S.grenades = Math.round(n(d.grenades, 0, GRENADE_MAX, GRENADE_MAX));
+    S.unlocked = Math.round(n(d.unlocked, 1, DIFFS.length, 1));
+    S.diamonds = Math.round(n(d.diamonds, 0, 1e6, S.diamonds));
+    for (const k in S.dup) S.dup[k] = Math.round(n(d.dup && d.dup[k], 0, MAX_LVL, 0));
+    S.cleared = DIFFS.map((x, i) => !!(d.cleared && d.cleared[i]));
   } catch (e) { /* битый файл - начинаем с нуля */ }
 }
 loadGame();
+
+const NET = { role: 'solo', seq: 0, peer: null, code: '', myId: 0, conns: {}, hostConn: null, pl: {}, av: {}, names: {}, lobbyPlayers: [], lobbyRole: null, lobbyMsg: '',
+  level: 0, snapT: 0, stT: 0, hitBuf: {}, dead: new Set(), beams: [], ms: [], started: false, boomSkip: undefined, pendingCode: '', joinTimer: null, diaNote: '' };
 
 /* ======================= three: сцена ======================= */
 const canvas = $('c');
@@ -311,16 +334,23 @@ const mobs = [], units = [], corpses = [], effects = [], grenadeList = [], playe
 const towers = {};
 const later = (fn, sec) => timers.push({ fn, t: R.t + sec });
 const removeFrom = (a, x) => { const i = a.indexOf(x); if (i >= 0) a.splice(i, 1); };
-const earn = (v) => { S.santy += v; };
+const earn = (v) => {
+  const a = v * D.reward;
+  if (NET.role === 'host' && R.actor) netCredit(R.actor, a); else S.santy += a * (1 + .1 * S.dup.cash);
+};
 const msg = (t, sec = 2.5) => { setText($('msg'), t); R.msgT = sec; };
 function addWanted(v) {
   const old = Math.floor(S.wanted); S.wanted = Math.min(5, S.wanted + v);
   if (Math.floor(S.wanted) > old) msg('РОЗЫСК: уровень ' + Math.floor(S.wanted) + '!');
 }
 const TRACER_MAT = new THREE.MeshBasicMaterial({ color: 0xffee55 }), TRACER_RED = new THREE.MeshBasicMaterial({ color: 0xff7733 });
-function tracer(a, b, red, dur = 0.08) {
+function tracer(a, b, red, dur = 0.08, noNet) {
   const m = new THREE.Mesh(SPH, red ? TRACER_RED : TRACER_MAT); m.scale.set(.13, .13, .13); m.position.copy(a); scene.add(m);
   effects.push({ m, a: a.clone(), b: b.clone(), t: 0, dur, boom: false });
+  if (!noNet && NET.role !== 'solo') {
+    const pk = { t: 'fx', k: 't', a: [r1(a.x), r1(a.y), r1(a.z)], b: [r1(b.x), r1(b.y), r1(b.z)], r: red ? 1 : 0, d: dur };
+    if (NET.role === 'host') netBroadcast(pk); else netSendHost(pk);
+  }
 }
 function boom(p, r) {
   const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: .85 })); m.position.copy(p); scene.add(m);
@@ -332,7 +362,7 @@ function addHitboxes(m, s) {
   const h = new THREE.Mesh(BOX, HIDDEN); h.scale.set(.42 * s, .42 * s, .42 * s); h.position.y = 1.76 * s; m.g.add(h); addHit(m, h, true);
 }
 function createMob(o) {
-  const m = Object.assign({ alive: true, hit: [], tower: false }, o);
+  const m = Object.assign({ alive: true, hit: [], tower: false }, o); m.id = ++NET.seq;
   m.maxHp = m.hp; m.bar = makeBar(o.barW || 1); setBar(m); scene.add(m.bar); scene.add(m.g);
   m.px = m.g.position.x; m.pz = m.g.position.z; mobs.push(m); return m;
 }
@@ -341,6 +371,7 @@ function trackSpeed(m, dt) {
 }
 function hurtMob(m, d, src) {
   if (!m.alive) return;
+  if (NET.role === 'guest') { NET.hitBuf[m.id] = (NET.hitBuf[m.id] || 0) + d; return; }   // гость только сообщает хосту об уроне
   if (m.onHit) m.onHit(d, src);
   m.hp -= d; setBar(m);
   if (m.hp <= 0) killMob(m, src);
@@ -348,7 +379,8 @@ function hurtMob(m, d, src) {
 function killMob(m, src) {
   if (!m.alive) return;
   m.alive = false; removeFrom(mobs, m); removeFrom(units, m); scene.remove(m.bar);
-  if (m.onDeath) m.onDeath(src);
+  if (NET.role === 'host') netBroadcast({ t: 'dead', id: m.id });
+  if (m.onDeath && !m.remote) m.onDeath(src);
   if (m.tower) { scene.remove(m.g); return; }
   m.hit.length = 0;                       // труп не мешает пулям
   corpses.push({ m, t: 0 });
@@ -394,21 +426,21 @@ function makeTower(team) {
     if (team === 'red') { if (src === 'player') { earn(d * .1); missionEvent('towerdmg', d); } else if (src === 'blue') earn(d * .03); }
     else if (R.t - R.alertT > 10) { R.alertT = R.t; msg('Вашу башню атакуют!'); }
   };
-  m.onDeath = () => { if (team === 'red') earn(500); };
+  m.onDeath = () => { if (team === 'red') earnAll(500); };
   m.update = (dt) => {
     m.cd -= dt; m.spawnT -= dt;
     if (m.spawnT <= 0) {
       if (team === 'blue') { m.spawnT = Math.max(5, 12 - 1.2 * S.up.army); if (units.filter((u) => u.team === 'blue').length < 12) spawnUnit('blue', pick(['tank', 'rogue', 'archer', 'archer'])); }
-      else { m.spawnT = Math.max(4.5, 9 - R.t / 120); if (units.filter((u) => u.team === 'red').length < 16) { spawnUnit('red', pick(['tank', 'rogue', 'archer', 'archer'])); if (Math.random() < .25) spawnUnit('red', pick(['rogue', 'archer'])); } }
+      else { m.spawnT = Math.max(4.5 * D.spawn, (9 - R.t / 120) * D.spawn); if (units.filter((u) => u.team === 'red').length < D.cap) { spawnUnit('red', pick(['tank', 'rogue', 'archer', 'archer'])); if (Math.random() < .25) spawnUnit('red', pick(['rogue', 'archer'])); } }
     }
     if (m.cd > 0) return;
     let tgt = null, best = TOWER_RANGE;
     for (const u of units) if (u.team !== team && u.alive) { const d = dist2(g.position, u.g.position); if (d < best) { best = d; tgt = u; } }
-    if (team === 'red' && !R.dead) { const d = dist2(g.position, playerPos()); if (d < best) tgt = PLAYER_T; }
+    if (team === 'red') { const np = nearestP(g.position); if (np && np.d < best) { best = np.d; tgt = np; } }
     if (tgt) {
-      m.cd = 1.3; const tp = tgt === PLAYER_T ? playerPos() : tgt.g.position;
+      m.cd = 1.3; const tp = tgt.player ? tgt.pos : tgt.g.position;
       tracer(new THREE.Vector3(g.position.x, 16, g.position.z), new THREE.Vector3(tp.x, 1, tp.z), team === 'red', .15);
-      if (tgt === PLAYER_T) hurtPlayer(6); else hurtMob(tgt, 20 * (team === 'blue' ? 1 + .2 * S.up.tower : 1), team);
+      if (tgt.player) hurtPlayerId(tgt.id, 6); else hurtMob(tgt, 20 * (team === 'blue' ? 1 + .2 * S.up.tower : 1), team);
     }
   };
   towers[team] = m; return m;
@@ -422,11 +454,12 @@ function unitPalette(team, kind) {
   return { skin: hsl(25, .4, .75), shirt: hsl(h, .85, .6), pants: hsl(120, .6, .25), hair: hsl(30, .6, .35), shoes: hsl(25, .6, .25), hat: hsl(120, .7, .35), glasses: false };
 }
 function spawnUnit(team, kind) {
-  const cfg = UNIT_TYPES[kind], s = cfg.scale, mult = team === 'blue' ? 1 + .15 * S.up.army : 1 + Math.min(1, R.t / 900);
+  const cfg = UNIT_TYPES[kind], s = cfg.scale, grow = 1 + Math.min(1, R.t / 900);
+  const mult = team === 'blue' ? 1 + .15 * S.up.army : grow * D.dmg, hpMult = team === 'blue' ? mult : grow * D.hp;
   const fig = makeHumanoid(Object.assign({ s }, unitPalette(team, kind))); fig.aim = true; buildGun(fig.mount, cfg.weapon, s);
   const g = new THREE.Group(); g.add(fig.g); g.position.set(rnd(-5, 5), 0, team === 'blue' ? -(TOWER_Z - 8) : TOWER_Z - 8);
-  const m = createMob({ team, kind: 'unit', hp: cfg.hp * mult, g, fig, cfg, mult, cd: rnd(0, .5), barH: 2.2 * s + .4, barW: .9 * s + .3 });
-  addHitboxes(m, s); units.push(m);
+  const m = createMob({ team, kind: 'unit', hp: cfg.hp * hpMult, g, fig, cfg, mult, cd: rnd(0, .5), barH: 2.2 * s + .4, barW: .9 * s + .3 });
+  addHitboxes(m, s); units.push(m); m.ukind = kind;
   m.onDeath = (src) => {
     if (team !== 'red') return;
     if (src === 'player') { earn(cfg.reward); missionEvent('killunits'); } else if (src === 'blue') { earn(cfg.reward * .4); missionEvent('killunits'); }
@@ -434,15 +467,15 @@ function spawnUnit(team, kind) {
   m.update = (dt) => {
     m.cd -= dt; const enemy = ENEMY[team], p = g.position; let tgt = null, td = 14;
     for (const u of units) if (u.team === enemy && u.alive) { const d = dist2(p, u.g.position); if (d < td) { td = d; tgt = u; } }
-    if (team === 'red' && !R.dead) { const dp = dist2(p, playerPos()); if (dp < td && dp < 11) { td = dp; tgt = PLAYER_T; } }
+    if (team === 'red') { const np = nearestP(p); if (np && np.d < td && np.d < 11) { td = np.d; tgt = np; } }
     if (!tgt) { const t = towers[enemy]; if (!t || !t.alive) return; tgt = t; td = dist2(p, t.g.position) - TOWER_R; }
-    const tp = tgt === PLAYER_T ? playerPos() : tgt.g.position;
+    const tp = tgt.player ? tgt.pos : tgt.g.position;
     if (td <= cfg.range) {
       faceTo(m, tp.x, tp.z);
       if (m.cd <= 0) {
         m.cd = cfg.cd; let dmg = cfg.dmg * mult;
         if (cfg.range > 3) { tracer(new THREE.Vector3(p.x, 1.3, p.z), new THREE.Vector3(tp.x, 1, tp.z), false, .12); if (Math.random() < .15) dmg *= HEAD_MULT; }
-        if (tgt === PLAYER_T) hurtPlayer(dmg); else hurtMob(tgt, dmg, team);
+        if (tgt.player) hurtPlayerId(tgt.id, dmg); else hurtMob(tgt, dmg, team);
       }
     } else walk(m, tp.x, tp.z, cfg.speed, dt);
     fig.animate(trackSpeed(m, dt), dt);
@@ -464,14 +497,14 @@ function makeCivilian(x, z, o = {}) {
     later(spawnCivilian, 8);
   };
   m.update = (dt) => {
-    const pp = playerPos(), d = dist2(g.position, pp);
-    if (killer && !R.dead && (m.hostile || d < KILLER_AGGRO)) {
+    const np = nearestP(g.position), pp = np ? np.pos : playerPos(), d = np ? np.d : 9999;
+    if (killer && np && (m.hostile || d < KILLER_AGGRO)) {
       if (!m.hostile) { m.hostile = true; if (weapon) { buildGun(fig.mount, weapon, 1); fig.aim = true; } msg('Убийца нападает!', 1.5); }
       const st = KILLER_STATS[weapon || 'none'], ranged = st.range > 5; m.cd -= dt;
       if (d > st.range * (ranged ? .85 : 1)) walk(m, pp.x, pp.z, st.speed, dt); else faceTo(m, pp.x, pp.z);
       if (d <= st.range && m.cd <= 0) {
         m.cd = st.cd;
-        if (ranged) { tracer(new THREE.Vector3(g.position.x, 1.3, g.position.z), new THREE.Vector3(pp.x, 1, pp.z), true, .06); if (Math.random() < .6) hurtPlayer(st.dmg); } else hurtPlayer(st.dmg);
+        if (ranged) { tracer(new THREE.Vector3(g.position.x, 1.3, g.position.z), new THREE.Vector3(pp.x, 1, pp.z), true, .06); if (Math.random() < .6) hurtPlayerId(np.id, st.dmg); } else hurtPlayerId(np.id, st.dmg);
       }
       fig.animate(trackSpeed(m, dt), dt); return;
     }
@@ -488,7 +521,7 @@ function makeCivilian(x, z, o = {}) {
   };
   return m;
 }
-function spawnCivilian() { const p = streetPos(); makeCivilian(p.x, p.z, { killer: Math.random() < KILLER_CHANCE }); }
+function spawnCivilian() { const p = streetPos(); makeCivilian(p.x, p.z, { killer: Math.random() < D.killer }); }
 
 /* ---------- полиция и охрана ---------- */
 const DARK_L = mat(hsl(0, 0, .15)), RED_L = mat(hsl(0, 1, .5)), BLUE_L = mat(hsl(215, 1, .55));
@@ -504,14 +537,14 @@ function makeCop(x, z, gang) {
   m.onDeath = (src) => { if (src === 'player' && !gang) { addWanted(.3); missionEvent('killcops'); } };
   m.update = (dt) => {
     if (l1) { const f = Math.floor(R.t * 6) % 2; l1.material = f ? RED_L : DARK_L; l2.material = f ? DARK_L : BLUE_L; }
-    const pp = playerPos(), d = dist2(g.position, pp);
-    const active = !R.dead && ((!gang && S.wanted >= 1) || (gang && d < 26));
+    const np = nearestP(g.position), pp = np ? np.pos : playerPos(), d = np ? np.d : 9999;
+    const active = !!np && ((!gang && S.wanted >= 1) || (gang && d < 26));
     if (active) {
       if (d > 8) walk(m, pp.x, pp.z, 4.6, dt); else faceTo(m, pp.x, pp.z);
       m.cd -= dt;
       if (d < 14 && m.cd <= 0) {
         m.cd = rnd(.9, 1.4); tracer(new THREE.Vector3(g.position.x, 1.3, g.position.z), new THREE.Vector3(pp.x, 1, pp.z), true, .06);
-        if (Math.random() < .7) hurtPlayer(pick([3, 4, 5]));
+        if (Math.random() < .7) hurtPlayerId(np.id, pick([3, 4, 5]));
       }
     }
     fig.animate(trackSpeed(m, dt), dt);
@@ -526,12 +559,13 @@ function makePoliceCar(x, z) {
   m.update = (dt) => {
     const f = Math.floor(R.t * 6) % 2; l1.material = f ? RED_L : DARK_L; l2.material = f ? DARK_L : BLUE_L;
     m.cd -= dt;
-    if (S.wanted < 1 || R.dead) { m.sp *= (1 - Math.min(1, 3 * dt)); return; }
-    const pp = playerPos(), dx = pp.x - g.position.x, dz = pp.z - g.position.z, dist = Math.hypot(dx, dz) || 1;
+    const np = nearestP(g.position);
+    if (S.wanted < 1 || !np) { m.sp *= (1 - Math.min(1, 3 * dt)); return; }
+    const pp = np.pos, dx = pp.x - g.position.x, dz = pp.z - g.position.z, dist = Math.hypot(dx, dz) || 1;
     const ang = Math.atan2(dx, dz); let diff = ((ang - g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     g.rotation.y += clamp(diff, -2.4 * dt, 2.4 * dt);
     m.sp += (12 - m.sp) * Math.min(1, 1.5 * dt);
-    if (dist < 3.6 && m.cd <= 0) { m.cd = .9; hurtPlayer(9); m.sp = -5; }
+    if (dist < 3.6 && m.cd <= 0) { m.cd = .9; hurtPlayerId(np.id, 9); m.sp = -5; }
     const nx = g.position.x + Math.sin(g.rotation.y) * m.sp * dt, nz = g.position.z + Math.cos(g.rotation.y) * m.sp * dt;
     if (!inSolid(nx + Math.sin(g.rotation.y) * 2.4, nz + Math.cos(g.rotation.y) * 2.4)) { g.position.x = nx; g.position.z = nz; }
     g.position.x = clamp(g.position.x, -HALF_X, HALF_X); g.position.z = clamp(g.position.z, -HALF_Z, HALF_Z);
@@ -539,7 +573,7 @@ function makePoliceCar(x, z) {
   return m;
 }
 function spawnPolice(kind) {
-  const pp = playerPos();
+  const pp = randomPlayerPos();
   for (let i = 0; i < 12; i++) {
     const a = rnd(0, Math.PI * 2), r = rnd(28, 38), x = clamp(pp.x + Math.sin(a) * r, -HALF_X + 2, HALF_X - 2), z = clamp(pp.z + Math.cos(a) * r, -HALF_Z + 2, HALF_Z - 2);
     if (!inSolid(x, z)) { const m = kind === 'cop' ? makeCop(x, z, false) : makePoliceCar(x, z); faceTo(m, pp.x, pp.z); return; }
@@ -547,15 +581,15 @@ function spawnPolice(kind) {
 }
 function managePolice() {
   const stars = Math.floor(S.wanted), cops = mobs.filter((m) => m.kind === 'cop' && !m.gang), cars = mobs.filter((m) => m.kind === 'pcar');
-  if (stars <= 0) { for (const m of cops.concat(cars)) if (dist2(m.g.position, playerPos()) > 22) removeMob(m); return; }
-  if (cops.length < Math.min(stars * 2, 8)) spawnPolice('cop');
+  if (stars <= 0) { for (const m of cops.concat(cars)) if (minPlayerDist(m.g.position) > 22) removeMob(m); return; }
+  if (cops.length < Math.min(Math.round(stars * 2 * D.police), 10)) spawnPolice('cop');
   if (cars.length < (stars < 2 ? 0 : Math.min(stars - 1, 3))) spawnPolice('car');
 }
 
 /* ---------- машины ---------- */
 function makePlayerCar(x, z, kind, col, rot) {
   const { g, body, cfg } = buildCar(kind, col); g.position.set(x, 0, z); g.rotation.y = rot || 0; scene.add(g);
-  const c = { g, body, cfg, kind, col, speed: 0, hp: cfg.hp, maxHp: cfg.hp, wrecked: false }; playerCars.push(c); return c;
+  const c = { g, body, cfg, kind, col, speed: 0, hp: cfg.hp, maxHp: cfg.hp, wrecked: false, owner: -1, remote: false }; playerCars.push(c); return c;
 }
 function damageCar(c, d) { if (c.wrecked) return; c.hp -= d; R.flash = .25; if (c.hp <= 0) wreckCar(c); }
 function wreckCar(c) {
@@ -565,9 +599,9 @@ function wreckCar(c) {
   msg('Машина разбита! Ремонт ~25 сек.');
   later(() => { c.hp = c.maxHp; c.wrecked = false; c.body.material = mat(c.col); }, 25);
 }
-function makeTraffic(x, z, dir, kind) {
+function makeTraffic(x, z, dir, kind, colHex) {
   kind = kind || pick(TRAFFIC_KINDS);
-  const col = kind === 'taxi' ? hsl(50, .9, .55) : hsl(rint(0, 359), rnd(.4, .9), rnd(.35, .6));
+  const col = colHex ? new THREE.Color().setHex(colHex) : kind === 'taxi' ? hsl(50, .9, .55) : hsl(rint(0, 359), rnd(.4, .9), rnd(.35, .6));
   const { g, body, cfg } = buildCar(kind, col); g.position.set(x, 0, z); g.rotation.y = dir > 0 ? 0 : Math.PI;
   const m = createMob({ team: 'neutral', kind: 'traffic', ckind: kind, hp: cfg.hp * .4, g, cfg, col, dir, sp: 0, barH: cfg.body[1] + 2.2, barW: 2 });
   addHit(m, body, false);
@@ -596,6 +630,10 @@ function hijack(m) {
   removeMob(m); later(spawnTraffic, 15); addWanted(.3); msg('Угон!', 1.5); return makePlayerCar(x, z, kind, col, rot);
 }
 function carUpdate(c, dt) {
+  if (c.remote) {   // машину ведёт другой игрок: просто плавно следуем за его данными
+    const k = Math.min(1, dt * 10); c.g.position.x += (c.tx - c.g.position.x) * k; c.g.position.z += (c.tz - c.g.position.z) * k;
+    let dy = c.tyaw - c.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.g.rotation.y += dy * k; return;
+  }
   const driving = R.driving === c && !R.dead && !R.over && !R.menu;
   const thr = driving ? input.fwd : 0, st = driving ? input.turnX : 0, cfg = c.cfg, g = c.g;
   if (Math.abs(thr) > .05) c.speed += thr * (thr * c.speed >= 0 ? cfg.acc : cfg.acc * 1.6) * dt;
@@ -669,9 +707,11 @@ function applyHit(h, base) {
   const m = h.object.userData.mob; if (!m || !m.alive || m.team === 'blue') return;
   const head = h.object.userData.head; hurtMob(m, base * (head ? HEAD_MULT : 1), 'player'); if (head) msg('ХЕДШОТ!', .8);
 }
-const dmgMult = () => 1 + .15 * S.up.dmg;
+const dmgMult = () => 1 + .15 * S.up.dmg + .1 * S.dup.dmg;
 function explode(p, radius, dmg) {
   boom(p, radius);
+  if (NET.role === 'guest') { netSendHost({ t: 'boom', x: r1(p.x), y: r1(p.y), z: r1(p.z), r: radius, d: Math.round(dmg) }); return; }
+  if (NET.role === 'host') netBroadcast({ t: 'fx', k: 'boom', x: r1(p.x), y: r1(p.y), z: r1(p.z), r: radius }, NET.boomSkip);
   for (const m of mobs.slice()) {
     if (!m.alive || m.team === 'blue') continue;
     const d = dist2(m.g.position, p); if (d < radius) hurtMob(m, dmg * (1 - .6 * d / radius), 'player');
@@ -712,8 +752,8 @@ function throwGrenade() {
 }
 function hurtPlayer(d) {
   if (R.dead || R.over) return;
-  if (R.driving && R.driving.hp > 0) { damageCar(R.driving, d); return; }
-  S.hp -= d * (1 - .08 * S.up.armor); R.flash = .35;
+  if (R.driving && R.driving.hp > 0) { damageCar(R.driving, d * D.taken); return; }
+  S.hp -= d * (1 - .08 * S.up.armor) * D.taken; R.flash = .35;
   if (S.hp <= 0) { S.hp = 0; R.dead = true; msg('ВЫ ПОГИБЛИ... возрождение через 3 сек.', 3); later(respawn, 3); }
 }
 function respawn() {
@@ -727,14 +767,19 @@ function respawn() {
 function enterCar() {
   let best = null, bd = 5.5;
   for (const c of playerCars) { const d = dist2(P.pos, c.g.position); if (d < bd) { bd = d; best = c; } }
-  for (const m of mobs) if (m.kind === 'traffic') { const d = dist2(P.pos, m.g.position); if (d < bd) { bd = d; best = m; } }
+  if (NET.role === 'solo') for (const m of mobs) if (m.kind === 'traffic') { const d = dist2(P.pos, m.g.position); if (d < bd) { bd = d; best = m; } }
   if (!best) return;
   if (best.kind === 'traffic') best = hijack(best);
   if (best.wrecked) { msg('Машина разбита, подождите ремонта'); return; }
+  if (NET.role !== 'solo') {
+    if (best.remote || (best.owner !== -1 && best.owner !== NET.myId)) { msg('Машину занял другой игрок'); return; }
+    best.owner = NET.myId; if (NET.role === 'guest') netSendHost({ t: 'car', ci: carIndex(best), on: 1 });
+  }
   R.driving = best; P.group.visible = false; vm.visible = false; msg('За рулём: ' + best.cfg.name);
 }
 function exitCar() {
   const c = R.driving; R.driving = null; P.group.visible = true;
+  if (c && NET.role !== 'solo') { c.owner = -1; if (NET.role === 'guest') netSendHost({ t: 'car', ci: carIndex(c), on: 0 }); }
   if (c) {
     const yaw = c.g.rotation.y, rx = -Math.cos(yaw), rz = Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
     let spot = null;
@@ -776,7 +821,7 @@ function newMission() {
 }
 function completeMission(q) {
   const i = missions.indexOf(q); if (i < 0) return;
-  missions.splice(i, 1); earn(q.reward); msg('Задание выполнено! +' + q.reward + ' сантов', 3);
+  missions.splice(i, 1); earnAll(q.reward); msg('Задание выполнено! +' + q.reward + ' сантов', 3);
   if (q.marker && q.marker.parent) q.marker.parent.remove(q.marker);
   for (const g of q.guards) if (g.alive) removeMob(g);
   later(newMission, 3);
@@ -795,11 +840,11 @@ const pay = (c) => { if (S.santy >= c) { S.santy -= c; return true; } msg('Не 
 const upCost = (k) => Math.round(UPGRADES[k].base * (1 + .7 * S.up[k]));
 const incomeCost = (l) => Math.round(300 * (1 + .8 * l));
 function applyUpgrades(heal) {
-  S.maxHp = 100 + 25 * S.up.hp; if (heal) S.hp = S.maxHp; S.hp = Math.min(S.hp, S.maxHp);
+  S.maxHp = 100 + 25 * S.up.hp + 20 * S.dup.hp; if (heal) S.hp = S.maxHp; S.hp = Math.min(S.hp, S.maxHp);
   const t = towers.blue, nm = TOWER_HP + 500 * S.up.tower;
   if (t && t.alive && t.maxHp !== nm) { t.hp += nm - t.maxHp; t.maxHp = nm; setBar(t); }
 }
-const runSpeed = () => 5 + .6 * S.up.speed;
+const runSpeed = () => 5 + .6 * S.up.speed + .4 * S.dup.spd;
 function buyWeapon(n) { const w = WEAPONS[n]; if (!S.owned.includes(n) && pay(w.cost)) { S.owned.push(n); S.ammo[n] = { mag: w.mag, reserve: w.mag * (n === 'rpg' ? 4 : 3) }; msg('Куплено: ' + w.name, 1.5); } }
 function buyAmmo() { if (pay(40)) for (const n of S.owned) if (WEAPONS[n]) S.ammo[n].reserve = WEAPONS[n].mag * 4; }
 function buyGrenades() { if (S.grenades < GRENADE_MAX && pay(GRENADE_PRICE)) S.grenades = GRENADE_MAX; }
@@ -849,7 +894,8 @@ function setMenu(open) {
   if (open) { renderShop(); if (document.exitPointerLock) document.exitPointerLock(); }
 }
 function setPause(open) {
-  R.paused = open; $('pause').style.display = open ? 'flex' : 'none';
+  if (!R.levelChosen) return;
+  R.paused = open && NET.role === 'solo'; $('pause').style.display = open ? 'flex' : 'none';   // в мультиплеере игра не ставится на паузу
   if (open) { saveGame(); if (document.exitPointerLock) document.exitPointerLock(); }
 }
 
@@ -884,8 +930,8 @@ function updateUI(dt) {
   let hp = 'Здоровье: ' + Math.round(S.hp) + '/' + S.maxHp;
   if (R.driving) hp = R.driving.cfg.name + ': ' + Math.max(0, Math.round(R.driving.hp)) + '/' + R.driving.maxHp + '  ' + hp;
   setHTML($('stats'), '<b>Санты: ' + Math.floor(S.santy) + '</b> (+' + INCOME_RATES[S.income] + '/с)<br>' + hp + '<br><span id="wanted">Розыск: [' + '*'.repeat(st) + '-'.repeat(5 - st) + ']</span><br>' +
-    ((R.hour >= 20 || R.hour < 5) ? 'Ночь ' : 'День ') + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
-  setHTML($('missions'), '<b>ЗАДАНИЯ</b><br>' + (missions.map((q, i) => (i + 1) + '. ' + missionLine(q)).join('<br>') || '-'));
+    ((R.hour >= 20 || R.hour < 5) ? 'Ночь ' : 'День ') + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + '<br>Уровень: ' + D.name);
+  setHTML($('missions'), '<b>ЗАДАНИЯ</b><br>' + ((NET.role === 'guest' ? NET.ms : missions.map(missionLine)).map((l, i) => (i + 1) + '. ' + l).join('<br>') || '-'));
   $('bBlue').style.width = (towers.blue.alive ? clamp(towers.blue.hp / towers.blue.maxHp, 0, 1) * 100 : 0) + '%';
   $('bRed').style.width = (towers.red.alive ? clamp(towers.red.hp / towers.red.maxHp, 0, 1) * 100 : 0) + '%';
   const pal = WSKINS[S.wskin].pal;
@@ -915,15 +961,54 @@ function updateDayNight(dt) {
 }
 
 /* ======================= главный цикл ======================= */
+function finishGame(win) {   // выдаёт награды этому игроку и возвращает текст итога
+  let t;
+  if (win) {
+    const bonus = 300 * (R.level + 1), next = R.level + 1; S.santy += bonus;
+    if (next < DIFFS.length) { if (S.unlocked < next + 1) S.unlocked = next + 1; t = 'ПОБЕДА! Открыт уровень: ' + DIFFS[next].name; }
+    else t = 'ПОБЕДА! Вы прошли все уровни!';
+    const dia = (S.cleared[R.level] ? 1 : DIA_FIRST[R.level]) + (NET.role !== 'solo' ? 1 : 0);
+    S.cleared[R.level] = true; S.diamonds += dia;
+    t += '\nБонус: +' + bonus + ' сантов, +' + dia + ' алмазов';
+  } else t = 'ПОРАЖЕНИЕ... Ваша башня разрушена';
+  saveGame(); return t;
+}
+function showEnd(t) { setText($('endText'), t); $('end').style.display = 'flex'; if (document.exitPointerLock) document.exitPointerLock(); }
+function endGame(win) {
+  R.over = true;
+  if (NET.role === 'host') netBroadcast({ t: 'end', win });
+  showEnd(finishGame(win));
+}
+function renderLevels() {
+  const box = $('levelList'); box.innerHTML = '';
+  DIFFS.forEach((d, i) => {
+    const open = i < S.unlocked, row = document.createElement('div'), b = document.createElement('button'); row.className = 'row';
+    b.textContent = (open ? '' : '🔒 ') + (i + 1) + '. ' + d.name + (open ? ' - ' + d.desc : ' (пройдите предыдущий)');
+    if (open) b.addEventListener('click', () => chooseLevel(i)); else b.className = 'dis';
+    row.appendChild(b); box.appendChild(row);
+  });
+  addRow(box, 'Назад', () => { renderMenu(); showOverlay('menu'); });
+}
+function chooseLevel(i) {
+  if (i < 0 || i >= S.unlocked || i >= DIFFS.length) return;
+  R.level = i; D = DIFFS[i];
+  const t = towers.red; t.maxHp = Math.round(TOWER_HP * D.tower); t.hp = t.maxHp; setBar(t);
+  S.santy += 100 * S.dup.start; applyUpgrades(true);
+  R.levelChosen = true; R.paused = false; hideAllMenus();
+  msg('Уровень: ' + D.name + '. Подойдите к машине (🚗) и уничтожьте красную башню!', 5);
+}
 function updateWorld(dt) {
-  R.t += dt; earn(INCOME_RATES[S.income] * dt); S.wanted = Math.max(0, S.wanted - .02 * dt);
+  const guest = NET.role === 'guest';
+  R.t += dt; S.santy += INCOME_RATES[S.income] * dt; if (!guest) S.wanted = Math.max(0, S.wanted - .02 * dt);
   R.saveT -= dt; if (R.saveT <= 0) { R.saveT = 30; saveGame(); }
-  R.policeT -= dt; if (R.policeT <= 0 && !R.over) { R.policeT = 2.5; managePolice(); }
+  if (!guest) { R.policeT -= dt; if (R.policeT <= 0 && !R.over) { R.policeT = 2.5; managePolice(); } }
   for (let i = timers.length - 1; i >= 0; i--) if (R.t >= timers[i].t) { const f = timers[i].fn; timers.splice(i, 1); f(); }
-  for (const q of missions.slice()) if (q.kind === 'drive' && R.driving && dist2(playerPos(), q.pos) < 7) completeMission(q);
-  if (!R.over) {
-    if (!towers.red.alive) { R.over = true; setText($('msg'), 'ПОБЕДА! Красная башня уничтожена!'); R.msgT = 1e9; }
-    else if (!towers.blue.alive) { R.over = true; setText($('msg'), 'ПОРАЖЕНИЕ... Ваша башня разрушена'); R.msgT = 1e9; }
+  if (!guest) {
+    for (const q of missions.slice()) if (q.kind === 'drive' && anyDriverNear(q.pos, 7)) completeMission(q);
+    if (!R.over) {
+      if (!towers.red.alive) endGame(true);
+      else if (!towers.blue.alive) endGame(false);
+    }
   }
   updateDayNight(dt); R.flash = Math.max(0, R.flash - dt * 1.2);
 }
@@ -950,6 +1035,7 @@ function updatePlayer(dt) {
   if (P.fig) { P.fig.g.rotation.x = R.dead ? -Math.PI / 2 : 0; P.fig.g.position.y = R.dead ? .25 : 0; }
 }
 function updateMobs(dt) {
+  if (NET.role === 'guest') remoteMobsLerp(dt);
   for (const m of mobs.slice()) { if (m.alive) { if (m.update) m.update(dt); m.bar.position.set(m.g.position.x, m.g.position.y + m.barH, m.g.position.z); m.bar.quaternion.copy(camera.quaternion); } }
   for (let i = corpses.length - 1; i >= 0; i--) {
     const c = corpses[i]; c.t += dt; const k = Math.min(1, c.t / .4);
@@ -976,7 +1062,7 @@ function updateCamera() {
   camera.rotation.set(P.pitch, P.yaw + Math.PI, R.dead ? 1.2 : 0);
 }
 function step(dt) {
-  if (!R.paused) { updateWorld(dt); updatePlayer(dt); updateMobs(dt); }
+  if (!R.paused) { updateWorld(dt); updatePlayer(dt); updateMobs(dt); netTick(dt); updateAvatars(dt); }
   updateCamera(); updateUI(dt);
 }
 let lastT = 0;
@@ -1035,6 +1121,336 @@ window.addEventListener('mousemove', (e) => { if (document.pointerLockElement ==
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); if (!R.menu) setPause(true); } });
 window.addEventListener('beforeunload', saveGame);
 
+/* ======================= мультиплеер (PeerJS): хост считает мир, до 4 игроков ======================= */
+const BOT_LINK = '';   // ссылка Mini App из BotFather (/newapp), например 'https://t.me/ваш_бот/play' - для приглашений по ссылке
+const NAME = (() => { try { const u = TG && TG.initDataUnsafe && TG.initDataUnsafe.user; if (u && u.first_name) return String(u.first_name).slice(0, 12); } catch (e) {} return 'Игрок' + (100 + Math.floor(Math.random() * 900)); })();
+const START_PARAM = (() => { try { return (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || ''; } catch (e) { return ''; } })();
+const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
+const carIndex = (c) => playerCars.indexOf(c);
+const mobById = (id) => mobs.find((m) => m.id === id);
+const TARGET_OUTFIT = { skin: hsl(25, .35, .8), shirt: hsl(0, 0, 1), pants: hsl(0, 0, .95), hair: hsl(0, 0, .05), shoes: hsl(48, .9, .4), hat: hsl(0, 0, 1), glasses: true };
+function netSendHost(m) { if (NET.hostConn && NET.hostConn.open) NET.hostConn.send(m); }
+function netSendTo(id, m) { const c = NET.conns[id]; if (c && c.open) c.send(m); }
+function netBroadcast(m, except) { for (const id in NET.conns) if (+id !== except) netSendTo(+id, m); }
+function netCredit(id, a) { netSendTo(id, { t: 'earn', v: a }); }
+
+/* ---------- кто где: цели для мобов ---------- */
+function nearestP(pos) {
+  let best = null;
+  if (!R.dead) { const pp = playerPos(); best = { id: 0, pos: pp, d: dist2(pos, pp), player: true }; }
+  if (NET.role === 'host') for (const id in NET.pl) { const p = NET.pl[id]; if (p.dead) continue; const d = dist2(pos, p); if (!best || d < best.d) best = { id: +id, pos: p, d, player: true }; }
+  return best;
+}
+function randomPlayerPos() {
+  const l = []; if (!R.dead) l.push(playerPos());
+  if (NET.role === 'host') for (const id in NET.pl) if (!NET.pl[id].dead) l.push(NET.pl[id]);
+  return l.length ? pick(l) : playerPos();
+}
+function minPlayerDist(pos) {
+  let d = dist2(pos, playerPos());
+  if (NET.role === 'host') for (const id in NET.pl) d = Math.min(d, dist2(pos, NET.pl[id]));
+  return d;
+}
+function anyDriverNear(pos, r) {
+  if (R.driving && dist2(playerPos(), pos) < r) return true;
+  if (NET.role === 'host') for (const id in NET.pl) { const p = NET.pl[id]; if (p.car >= 0 && dist2(p, pos) < r) return true; }
+  return false;
+}
+function hurtPlayerId(id, d) { if (id === 0 || NET.role !== 'host') hurtPlayer(d); else netSendTo(id, { t: 'hurt', d }); }
+function earnAll(v) {
+  const a = v * D.reward; S.santy += a * (1 + .1 * S.dup.cash);
+  if (NET.role === 'host') for (const id in NET.conns) netCredit(+id, a);
+}
+
+/* ---------- состояние игроков и снимки мира ---------- */
+function myState() {
+  const c = R.driving, pp = playerPos();
+  return [NET.myId, r2(pp.x), r2(c ? 0 : P.pos.y), r2(pp.z), r2(c ? c.g.rotation.y : P.yaw), r2(P.pitch), Math.round(S.hp), S.maxHp, R.slot, R.dead ? 1 : 0, c ? carIndex(c) : -1, S.skin, S.wskin];
+}
+function applyPlayerState(id, a) {
+  const p = NET.pl[id] || (NET.pl[id] = { id });
+  p.x = a[1]; p.y = a[2]; p.z = a[3]; p.yaw = a[4]; p.pitch = a[5]; p.hp = a[6]; p.maxHp = a[7]; p.slot = a[8]; p.dead = !!a[9]; p.car = a[10]; p.skin = a[11]; p.wskin = a[12];
+}
+function reconcileCars() {
+  const claim = {};
+  for (const id in NET.pl) { const p = NET.pl[id]; if (p.car >= 0 && playerCars[p.car]) claim[p.car] = +id; }
+  playerCars.forEach((c, i) => {
+    if (R.driving === c) return;
+    if (claim[i] !== undefined) {
+      const p = NET.pl[claim[i]]; if (!c.remote) { c.g.position.x = p.x; c.g.position.z = p.z; c.g.rotation.y = p.yaw; }
+      c.remote = true; c.owner = claim[i]; c.tx = p.x; c.tz = p.z; c.tyaw = p.yaw;
+    } else if (c.remote) { c.remote = false; c.owner = -1; }
+  });
+}
+function buildSnapshot() {
+  const pl = [myState()];
+  for (const id in NET.pl) { const p = NET.pl[id]; pl.push([+id, p.x, p.y, p.z, p.yaw, p.pitch, p.hp, p.maxHp, p.slot, p.dead ? 1 : 0, p.car, p.skin, p.wskin]); }
+  const mb = [];
+  for (const m of mobs) {
+    if (!m.alive || m.tower) continue;
+    let sub = 0;
+    if (m.kind === 'unit') sub = m.ukind; else if (m.kind === 'civ') sub = m.isTarget ? 1 : 0; else if (m.kind === 'cop') sub = m.gang ? 1 : 0;
+    else if (m.kind === 'traffic') sub = m.ckind + '|' + m.col.getHex() + '|' + m.dir;
+    mb.push([m.id, m.kind, m.team, r2(m.g.position.x), r2(m.g.position.z), r2(m.g.rotation.y), r1(m.hp), r1(m.maxHp), sub]);
+  }
+  const mk = [];
+  for (const q of missions) { if (q.kind === 'drive') mk.push([q.pos.x, q.pos.z, 0xffee33]); else if (q.kind === 'hit' && q.target && q.target.alive) mk.push([r1(q.target.g.position.x), r1(q.target.g.position.z), 0x33eeff]); }
+  return { t: 's', h: r2(R.hour), w: r2(S.wanted), tw: [r1(towers.blue.hp), towers.blue.maxHp, r1(towers.red.hp), towers.red.maxHp], ms: missions.map(missionLine), mk, pl, mb };
+}
+function createRemoteMob(e) {
+  const [id, kind, team, x, z, ry, hp, maxHp, sub] = e; let m = null;
+  if (NET.dead.has(id)) return null;
+  if (kind === 'unit') m = spawnUnit(team, sub);
+  else if (kind === 'civ') m = makeCivilian(x, z, sub ? { hp: maxHp, target: true, outfit: TARGET_OUTFIT } : {});
+  else if (kind === 'cop') m = makeCop(x, z, !!sub);
+  else if (kind === 'pcar') m = makePoliceCar(x, z);
+  else if (kind === 'traffic') { const p = String(sub).split('|'); m = makeTraffic(x, z, +p[2], p[0], +p[1]); }
+  if (!m) return null;
+  m.id = id; m.remote = true; m.update = null; m.g.position.set(x, 0, z); m.g.rotation.y = ry; m.px = x; m.pz = z; m.tx = x; m.tz = z; m.try = ry;
+  return m;
+}
+function syncBeams(mk) {
+  const same = NET.beams.length === mk.length && NET.beams.every((b, i) => b.userData.c === mk[i][2]);
+  if (!same) { for (const b of NET.beams) scene.remove(b); NET.beams = mk.map((e) => { const b = beam(e[0], e[1], e[2]); b.userData.c = e[2]; scene.add(b); return b; }); }
+  NET.beams.forEach((b, i) => { b.position.x = mk[i][0]; b.position.z = mk[i][1]; });
+}
+function applySnapshot(m) {
+  R.hour = m.h; S.wanted = m.w; NET.ms = m.ms;
+  towers.blue.hp = m.tw[0]; towers.blue.maxHp = m.tw[1]; towers.red.hp = m.tw[2]; towers.red.maxHp = m.tw[3]; setBar(towers.blue); setBar(towers.red);
+  syncBeams(m.mk);
+  const seen = {};
+  for (const a of m.pl) { seen[a[0]] = true; if (a[0] !== NET.myId) applyPlayerState(a[0], a); }
+  for (const id of Object.keys(NET.pl)) if (!seen[id]) delete NET.pl[id];
+  reconcileCars();
+  const ids = new Set();
+  for (const e of m.mb) {
+    ids.add(e[0]); let mob = mobById(e[0]); if (!mob) mob = createRemoteMob(e); if (!mob) continue;
+    mob.tx = e[3]; mob.tz = e[4]; mob.try = e[5]; mob.hp = e[6]; mob.maxHp = e[7]; setBar(mob);
+  }
+  for (const mob of mobs.slice()) if (mob.remote && mob.alive && !ids.has(mob.id)) removeMob(mob);
+}
+function remoteMobsLerp(dt) {
+  const k = Math.min(1, dt * 12);
+  for (const m of mobs) if (m.remote && m.alive) {
+    const p = m.g.position; p.x += (m.tx - p.x) * k; p.z += (m.tz - p.z) * k;
+    let d = m.try - m.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); m.g.rotation.y += d * Math.min(1, k * 1.5);
+    if (m.fig) m.fig.animate(trackSpeed(m, dt), dt);
+  }
+}
+
+/* ---------- аватары других игроков ---------- */
+function makeLabel(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, 8, 256, 48); x.fillStyle = '#fff'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.fillText(text, 128, 44);
+  return new THREE.Mesh(new THREE.PlaneGeometry(1.8, .45), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+}
+function updateAvatars(dt) {
+  for (const id of Object.keys(NET.av)) if (!NET.pl[id]) { const a = NET.av[id]; scene.remove(a.g); scene.remove(a.bar); scene.remove(a.label); delete NET.av[id]; }
+  for (const id of Object.keys(NET.pl)) {
+    const p = NET.pl[id]; if (+id === NET.myId || p.x === undefined) continue;
+    let a = NET.av[id];
+    if (!a) {
+      const fig = makeHumanoid(Object.assign({ s: 1 }, SKINS[p.skin || 0].kw)), g = new THREE.Group(); g.add(fig.g); g.position.set(p.x, p.y, p.z); scene.add(g);
+      const bar = makeBar(1.2), label = makeLabel(NET.names[id] || ('Игрок ' + id)); scene.add(bar); scene.add(label);
+      a = NET.av[id] = { fig, g, bar, label, slot: -1, px: p.x, pz: p.z };
+    }
+    if (a.slot !== p.slot) { a.slot = p.slot; while (a.fig.mount.children.length) a.fig.mount.remove(a.fig.mount.children[0]); const nm = SLOTS[p.slot] || 'fists'; buildGun(a.fig.mount, nm, 1, WSKINS[p.wskin || 0].pal); a.fig.aim = nm !== 'fists'; }
+    const k = Math.min(1, dt * 12), pos = a.g.position; pos.x += (p.x - pos.x) * k; pos.y += (p.y - pos.y) * k; pos.z += (p.z - pos.z) * k; a.g.rotation.y = p.yaw;
+    a.fig.animate(Math.hypot(pos.x - a.px, pos.z - a.pz) / Math.max(dt, 1e-3), dt); a.px = pos.x; a.pz = pos.z;
+    a.fig.g.rotation.x = p.dead ? -Math.PI / 2 : 0; a.fig.g.position.y = p.dead ? .25 : 0;
+    const on = p.car < 0; a.g.visible = on; a.bar.visible = on; a.label.visible = on;
+    setBar({ hp: p.hp, maxHp: p.maxHp, bar: a.bar });
+    a.bar.position.set(pos.x, pos.y + 2.25, pos.z); a.label.position.set(pos.x, pos.y + 2.75, pos.z); a.bar.quaternion.copy(camera.quaternion); a.label.quaternion.copy(camera.quaternion);
+  }
+}
+
+/* ---------- сетевой цикл ---------- */
+function netTick(dt) {
+  if (NET.role === 'host') {
+    NET.snapT -= dt;
+    if (NET.snapT <= 0) { NET.snapT = .08; reconcileCars(); netBroadcast(buildSnapshot()); }
+  } else if (NET.role === 'guest') {
+    NET.stT -= dt;
+    if (NET.stT <= 0) {
+      NET.stT = .066; netSendHost({ t: 'p', a: myState() });
+      const ids = Object.keys(NET.hitBuf);
+      if (ids.length) { netSendHost({ t: 'hit', h: ids.map((i) => [+i, Math.round(NET.hitBuf[i])]) }); NET.hitBuf = {}; }
+    }
+  }
+}
+function hostOnData(conn, m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'hello') {
+    if (NET.started) { conn.send({ t: 'full', why: 'Игра уже началась' }); return; }
+    if (NET.lobbyPlayers.length >= 4) { conn.send({ t: 'full', why: 'Комната заполнена (4/4)' }); return; }
+    let id = 1; while (NET.lobbyPlayers.some((p) => p.id === id)) id++;
+    conn.pid = id; NET.conns[id] = conn;
+    NET.lobbyPlayers.push({ id, name: String(m.name || 'Игрок').slice(0, 12), ready: false, skin: m.skin | 0 });
+    conn.send({ t: 'welcome', id }); syncNames(); broadcastLobby(); renderLobby(); return;
+  }
+  const pid = conn.pid; if (!pid) return;
+  if (m.t === 'ready') { const p = NET.lobbyPlayers.find((q) => q.id === pid); if (p) { p.ready = !!m.v; broadcastLobby(); renderLobby(); } }
+  else if (m.t === 'p' && NET.role === 'host' && Array.isArray(m.a)) applyPlayerState(pid, m.a);
+  else if (m.t === 'hit' && NET.role === 'host') {
+    for (const [id, d] of m.h || []) { const mob = mobById(id); if (mob && mob.alive && mob.team !== 'blue' && d > 0 && d < 2000) { R.actor = pid; hurtMob(mob, d, 'player'); R.actor = 0; } }
+  } else if (m.t === 'boom' && NET.role === 'host') {
+    R.actor = pid; NET.boomSkip = pid; R.lastShot = R.t; explode(new THREE.Vector3(m.x, m.y, m.z), Math.min(10, m.r), Math.min(400, m.d)); NET.boomSkip = undefined; R.actor = 0;
+  } else if (m.t === 'fx') {
+    if (m.k === 't') { tracer(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b), !!m.r, m.d, true); R.lastShot = R.t; netBroadcast(m, pid); }
+  } else if (m.t === 'car') {
+    const c = playerCars[m.ci]; if (!c) return;
+    if (m.on) { if ((c.owner === -1 || c.owner === pid) && R.driving !== c) c.owner = pid; else netSendTo(pid, { t: 'carno', ci: m.ci }); }
+    else if (c.owner === pid) c.owner = -1;
+  }
+}
+function hostOnClose(conn) {
+  const id = conn.pid; if (!id) return;
+  const p = NET.lobbyPlayers.find((q) => q.id === id);
+  delete NET.conns[id]; delete NET.pl[id]; NET.lobbyPlayers = NET.lobbyPlayers.filter((q) => q.id !== id);
+  for (const c of playerCars) if (c.owner === id) { c.owner = -1; c.remote = false; }
+  if (NET.role === 'host' && p) msg('Игрок ' + p.name + ' вышел', 2.5);
+  broadcastLobby(); renderLobby();
+}
+function guestOnData(m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'welcome') { clearTimeout(NET.joinTimer); NET.myId = m.id; NET.lobbyRole = 'guest'; NET.lobbyMsg = 'Вы в комнате. Нажмите «Я готов».'; renderLobby(); }
+  else if (m.t === 'full') { leaveLobby(); NET.lobbyMsg = m.why; renderLobby(); }
+  else if (m.t === 'lobby') { NET.lobbyPlayers = m.players; NET.level = m.level; syncNames(); renderLobby(); }
+  else if (m.t === 'start') guestStart(m);
+  else if (m.t === 's' && NET.role === 'guest') applySnapshot(m);
+  else if (m.t === 'dead') { NET.dead.add(m.id); const mob = mobById(m.id); if (mob) killMob(mob, null); }
+  else if (m.t === 'hurt') hurtPlayer(m.d);
+  else if (m.t === 'earn') S.santy += m.v * (1 + .1 * S.dup.cash);
+  else if (m.t === 'carno') { if (R.driving && carIndex(R.driving) === m.ci) exitCar(); msg('Машину занял другой игрок', 2); }
+  else if (m.t === 'fx') {
+    if (m.k === 't') tracer(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b), !!m.r, m.d, true);
+    else if (m.k === 'boom') boom(new THREE.Vector3(m.x, m.y, m.z), m.r);
+  } else if (m.t === 'end') { R.over = true; showEnd(finishGame(!!m.win)); }
+}
+function hostLost() { R.over = true; showEnd('Связь с хостом потеряна.\nВернитесь в меню и создайте комнату заново.'); }
+
+/* ---------- лобби ---------- */
+function genCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+function syncNames() { NET.names = {}; for (const p of NET.lobbyPlayers) NET.names[p.id] = p.name; }
+function broadcastLobby() { netBroadcast({ t: 'lobby', players: NET.lobbyPlayers, level: NET.level }); }
+function leaveLobby() {
+  clearTimeout(NET.joinTimer);
+  if (NET.peer) { try { NET.peer.destroy(); } catch (e) {} }
+  NET.peer = null; NET.hostConn = null; NET.conns = {}; NET.lobbyRole = null; NET.lobbyPlayers = []; NET.code = ''; NET.myId = 0; NET.lobbyMsg = '';
+}
+function hostCreateRoom() {
+  if (typeof Peer === 'undefined') { NET.lobbyMsg = 'Мультиплеер недоступен: не загрузилась библиотека PeerJS'; renderLobby(); return; }
+  leaveLobby(); NET.code = genCode(); NET.lobbyMsg = 'Создаём комнату...'; renderLobby();
+  const peer = new Peer('cw3d-' + NET.code, { debug: 0 }); NET.peer = peer;
+  peer.on('open', () => { NET.lobbyRole = 'host'; NET.myId = 0; NET.level = Math.min(R.level, S.unlocked - 1); NET.lobbyPlayers = [{ id: 0, name: NAME, ready: true, skin: S.skin }]; NET.lobbyMsg = 'Комната создана. Отправьте код друзьям.'; syncNames(); renderLobby(); });
+  peer.on('connection', (conn) => { conn.on('data', (m) => hostOnData(conn, m)); conn.on('close', () => hostOnClose(conn)); });
+  peer.on('error', (e) => { if (e.type === 'unavailable-id') hostCreateRoom(); else { leaveLobby(); NET.lobbyMsg = 'Ошибка сети: ' + e.type; renderLobby(); } });
+}
+function joinRoom(code) {
+  code = String(code || '').trim().toUpperCase();
+  if (code.length < 4) { NET.lobbyMsg = 'Введите код комнаты'; renderLobby(); return; }
+  if (typeof Peer === 'undefined') { NET.lobbyMsg = 'Мультиплеер недоступен: не загрузилась библиотека PeerJS'; renderLobby(); return; }
+  leaveLobby(); NET.code = code; NET.lobbyMsg = 'Подключаемся...'; renderLobby();
+  const peer = new Peer({ debug: 0 }); NET.peer = peer;
+  const fail = (t) => { leaveLobby(); NET.lobbyMsg = t; renderLobby(); };
+  peer.on('open', () => {
+    const conn = peer.connect('cw3d-' + code, { reliable: true, serialization: 'json' }); NET.hostConn = conn;
+    conn.on('open', () => conn.send({ t: 'hello', name: NAME, skin: S.skin }));
+    conn.on('data', guestOnData);
+    conn.on('close', () => { if (NET.role === 'guest') hostLost(); else if (NET.lobbyRole) fail('Хост закрыл комнату'); });
+  });
+  peer.on('error', (e) => fail(e.type === 'peer-unavailable' ? 'Комната не найдена' : 'Ошибка сети: ' + e.type));
+  NET.joinTimer = setTimeout(() => { if (!NET.lobbyRole) fail('Не удалось подключиться (нет ответа)'); }, 15000);
+}
+function lobbyReady(v) { const p = NET.lobbyPlayers.find((q) => q.id === NET.myId); if (p) p.ready = v; netSendHost({ t: 'ready', v }); renderLobby(); }
+function shareRoom() {
+  const link = BOT_LINK ? BOT_LINK + (BOT_LINK.includes('?') ? '&' : '?') + 'startapp=' + NET.code : '';
+  const text = 'Го играть в City Wars 3D! Код комнаты: ' + NET.code;
+  const url = 'https://t.me/share/url?url=' + encodeURIComponent(link || (location.origin + location.pathname)) + '&text=' + encodeURIComponent(text);
+  if (TG && TG.openTelegramLink) TG.openTelegramLink(url); else window.open(url, '_blank');
+}
+function hostStart() {
+  if (NET.lobbyRole !== 'host' || NET.role === 'host') return;
+  if (!NET.lobbyPlayers.every((p) => p.ready)) { NET.lobbyMsg = 'Не все игроки готовы'; renderLobby(); return; }
+  NET.role = 'host'; NET.started = true; syncNames();
+  P.pos.set(-4, 0, -100);
+  chooseLevel(NET.level);
+  netBroadcast({ t: 'start', level: NET.level, players: NET.lobbyPlayers });
+}
+function guestStart(m) {
+  NET.role = 'guest'; NET.started = true; NET.lobbyPlayers = m.players; syncNames();
+  R.level = m.level; D = DIFFS[m.level];
+  for (const mob of mobs.slice()) if (!mob.tower) removeMob(mob);
+  for (const q of missions.splice(0)) if (q.marker && q.marker.parent) q.marker.parent.remove(q.marker);
+  timers.length = 0; towers.blue.update = null; towers.red.update = null;
+  S.santy += 100 * S.dup.start; applyUpgrades(true);
+  P.pos.set(-4 + NET.myId * 2.7, 0, -100);
+  R.levelChosen = true; R.paused = false; hideAllMenus();
+  msg('Кооператив! Защищайте башню вместе: ' + DIFFS[m.level].name, 5);
+}
+
+/* ---------- меню, лобби и алмазная прокачка ---------- */
+function addRow(parent, label, fn) {
+  const row = document.createElement('div'), b = document.createElement('button'); row.className = 'row'; b.textContent = label;
+  if (fn) b.addEventListener('click', fn); else b.className = 'dis';
+  row.appendChild(b); parent.appendChild(row); return b;
+}
+function showOverlay(id) { for (const k of ['menu', 'levels', 'lobby', 'dia']) $(k).style.display = k === id ? 'flex' : 'none'; }
+function hideAllMenus() { showOverlay(''); }
+function renderMenu() {
+  const b = $('menuBody'); b.innerHTML = '';
+  setHTML($('menuHead'), '<span style="color:#8fd7ff">Алмазы: <b>' + S.diamonds + '</b></span> &nbsp; <span style="color:#ffd54a">Санты: ' + Math.floor(S.santy) + '</span>');
+  addRow(b, 'Одиночная игра', () => { renderLevels(); showOverlay('levels'); });
+  addRow(b, 'Мультиплеер (до 4 игроков)', () => { renderLobby(); showOverlay('lobby'); });
+  addRow(b, 'Алмазная прокачка', () => { renderDia(); showOverlay('dia'); });
+}
+function renderLobby() {
+  const b = $('lobbyBody'); b.innerHTML = '';
+  const note = (t) => { if (t) { const d = document.createElement('div'); d.className = 'note'; d.textContent = t; b.appendChild(d); } };
+  if (!NET.lobbyRole) {
+    setHTML($('lobbyHead'), 'Мультиплеер: кооператив до 4 игроков');
+    addRow(b, 'Создать комнату', hostCreateRoom);
+    const inp = document.createElement('input'); inp.className = 'txt'; inp.maxLength = 8; inp.placeholder = 'Код комнаты'; inp.value = NET.pendingCode || ''; b.appendChild(inp);
+    addRow(b, 'Войти по коду', () => joinRoom(inp.value)); note(NET.lobbyMsg);
+    addRow(b, 'Назад', () => { leaveLobby(); renderMenu(); showOverlay('menu'); });
+    return;
+  }
+  setHTML($('lobbyHead'), 'Комната: <b style="font-size:22px;color:#ffd54a">' + NET.code + '</b> &nbsp; Игроков: ' + NET.lobbyPlayers.length + '/4');
+  NET.lobbyPlayers.forEach((p, i) => addRow(b, (i + 1) + '. ' + p.name + (p.id === 0 ? ' (хост)' : '') + (p.id === NET.myId ? ' (вы)' : '') + (p.ready ? '   ✓ готов' : '   ожидание'), null));
+  addRow(b, 'Отправить код друзьям', shareRoom);
+  if (NET.lobbyRole === 'host') {
+    addRow(b, 'Уровень: ' + DIFFS[NET.level].name + ' (нажмите, чтобы сменить)', () => { NET.level = (NET.level + 1) % S.unlocked; broadcastLobby(); renderLobby(); });
+    addRow(b, 'Начать игру', hostStart);
+  } else {
+    const me = NET.lobbyPlayers.find((p) => p.id === NET.myId);
+    addRow(b, 'Уровень: ' + DIFFS[NET.level].name, null);
+    addRow(b, me && me.ready ? 'Снять готовность' : 'Я готов', () => lobbyReady(!(me && me.ready)));
+  }
+  note(NET.lobbyMsg);
+  addRow(b, 'Покинуть комнату', () => { leaveLobby(); renderLobby(); });
+}
+function buyDup(k) {
+  const l = S.dup[k]; if (l >= MAX_LVL) return;
+  const c = DUPS[k].costs[l];
+  if (S.diamonds < c) { NET.diaNote = 'Не хватает алмазов'; renderDia(); return; }
+  S.diamonds -= c; S.dup[k]++; NET.diaNote = 'Куплено: ' + DUPS[k].name; applyUpgrades(false); saveGame(); renderDia();
+}
+function exchangeDia() {
+  if (S.santy < EXCHANGE) { NET.diaNote = 'Нужно ' + EXCHANGE + ' сантов'; renderDia(); return; }
+  S.santy -= EXCHANGE; S.diamonds++; NET.diaNote = 'Обмен выполнен: +1 алмаз'; saveGame(); renderDia();
+}
+function renderDia() {
+  const b = $('diaBody'); b.innerHTML = '';
+  setHTML($('diaHead'), '<span style="color:#8fd7ff">Алмазы: <b>' + S.diamonds + '</b></span> &nbsp; <span style="color:#ffd54a">Санты: ' + Math.floor(S.santy) + '</span>' + (NET.diaNote ? '<div class="note">' + NET.diaNote + '</div>' : ''));
+  for (const k of Object.keys(DUPS)) {
+    const u = DUPS[k], l = S.dup[k];
+    if (l >= MAX_LVL) addRow(b, u.name + ' МАКС. (' + u.desc + ')', null);
+    else addRow(b, u.name + ' ' + l + '/' + MAX_LVL + ' (' + u.desc + ') - ' + u.costs[l] + ' алм.', () => buyDup(k));
+  }
+  addRow(b, 'Обмен: ' + EXCHANGE + ' сантов -> 1 алмаз', exchangeDia);
+  addRow(b, 'Назад', () => { NET.diaNote = ''; renderMenu(); showOverlay('menu'); });
+}
+
 /* ======================= старт ======================= */
 makeTower('blue'); makeTower('red');
 makePlayerCar(4, -96, 'sedan', hsl(8, .9, .5), 0); makePlayerCar(-4, -88, 'suv', hsl(130, .7, .35), 0);
@@ -1043,6 +1459,8 @@ makePlayerFig(); applyUpgrades(true);
 for (let i = 0; i < 16; i++) spawnCivilian();
 for (let i = 0; i < 6; i++) spawnTraffic();
 for (let i = 0; i < 3; i++) newMission();
-msg('Подойдите к машине (кнопка 🚗). Защитите свою башню и уничтожьте красную!', 5);
-window.__cw = { stick, keys, S, R, P, mobs, units, missions, step, towers, playerCars, input, selectSlot, equipGrenade, fire, enterCar, exitCar, hurtPlayer, buyWeapon, buyUpgrade, buyIncome, buySkin, buyWskin, renderShop, setMenu, setPause, saveGame, loadGame, killMob, hurtMob, makeCivilian, spawnUnit, completeMission, createMission, missionEvent };
+renderMenu(); showOverlay('menu');
+if (START_PARAM && /^[A-Za-z0-9]{4,8}$/.test(START_PARAM)) { NET.pendingCode = START_PARAM.toUpperCase(); renderLobby(); showOverlay('lobby'); joinRoom(NET.pendingCode); }
+$('endBtn').addEventListener('click', () => location.reload());
+window.__cw = { NET, hostCreateRoom, joinRoom, lobbyReady, hostStart, renderLobby, renderDia, renderMenu, buyDup, exchangeDia, finishGame, nearestP, applySnapshot, buildSnapshot, chooseLevel, DIFFS, endGame, stick, keys, S, R, P, mobs, units, missions, step, towers, playerCars, input, selectSlot, equipGrenade, fire, enterCar, exitCar, hurtPlayer, buyWeapon, buyUpgrade, buyIncome, buySkin, buyWskin, renderShop, setMenu, setPause, saveGame, loadGame, killMob, hurtMob, makeCivilian, spawnUnit, completeMission, createMission, missionEvent };
 requestAnimationFrame(frame);
