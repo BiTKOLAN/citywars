@@ -71,6 +71,10 @@ const SKINS = [
   { name: 'Космонавт', price: 700,  kw: { skin: hsl(25, .3, .8), shirt: hsl(0, 0, .95), pants: hsl(0, 0, .9), hair: null, shoes: hsl(0, 0, .5), hat: hsl(0, 0, 1), glasses: false } },
   { name: 'Золотой король', price: 1500, kw: { skin: hsl(25, .4, .78), shirt: hsl(48, .9, .55), pants: hsl(48, .9, .45), hair: hsl(0, 0, .04), shoes: hsl(48, .9, .35), hat: hsl(48, .9, .55), glasses: true } },
 ];
+SKINS.push(
+  { name: 'Ниндзя', price: 800, kw: { skin: hsl(25, .4, .7), shirt: hsl(0, 0, .08), pants: hsl(0, 0, .08), hair: null, shoes: hsl(0, 0, .05), hat: hsl(0, 0, .1), glasses: true } },
+  { name: 'Пират', price: 600, kw: { skin: hsl(22, .5, .65), shirt: hsl(0, .8, .35), pants: hsl(25, .6, .2), hair: hsl(30, .8, .3), shoes: hsl(25, .5, .2), hat: hsl(0, 0, .12), glasses: false } },
+  { name: 'Робот', price: 1200, kw: { skin: hsl(210, .1, .7), shirt: hsl(210, .15, .55), pants: hsl(210, .1, .4), hair: null, shoes: hsl(210, .2, .25), hat: hsl(190, 1, .5), glasses: true } });
 const DEFAULT_PAL = { m: hsl(0, 0, .12), d: hsl(0, 0, .3), a: hsl(25, .6, .3), x: hsl(100, .4, .3), f: hsl(25, .4, .75), g: hsl(100, .5, .3), b: hsl(0, 0, .85) };
 const WSKINS = [
   { name: 'Стандарт', price: 0, pal: {} },
@@ -80,6 +84,9 @@ const WSKINS = [
   { name: 'Красный',  price: 200, pal: { m: hsl(0, .9, .4), d: hsl(0, 0, .1), a: hsl(0, .8, .25), x: hsl(0, .8, .3) } },
   { name: 'Лёд',      price: 350, pal: { m: hsl(200, .6, .8), d: hsl(210, .6, .45), a: hsl(190, .4, .75), x: hsl(200, .5, .6) } },
 ];
+WSKINS.push(
+  { name: 'Лава', price: 450, pal: { m: hsl(15, 1, .45), d: hsl(0, 0, .1), a: hsl(30, 1, .5), x: hsl(20, 1, .4) } },
+  { name: 'Галактика', price: 550, pal: { m: hsl(270, .7, .35), d: hsl(300, .8, .5), a: hsl(200, .9, .5), x: hsl(250, .7, .45) } });
 const GUN_PARTS = {
   pistol:  [['m', [.06, .09, .26], [0, 0, .13]], ['m', [.055, .15, .07], [0, -.1, .04]]],
   smg:     [['m', [.07, .1, .4], [0, 0, .2]], ['m', [.05, .18, .06], [0, -.13, .1]], ['d', [.05, .15, .05], [0, -.12, .26]]],
@@ -101,6 +108,7 @@ const CAR_TYPES = {
   van:   { name: 'Фургон',      vmax: 18, acc: 12, turn: 1.2, hp: 420, mass: 1.4, body: [2.1, 1.5, 4.6], cab: [1.9, .7, 1.2, 1.6], by: 1.25, wheel: [.4, .8], cam: [5.5, 12] },
   taxi:  { name: 'Такси',       vmax: 24, acc: 17, turn: 1.55, hp: 280, mass: 1.0, body: [2.0, .7, 4.2], cab: [1.7, .6, 2.0, -.3], by: .75, wheel: [.35, .7], cam: [4.5, 10], taxi: true },
 };
+CAR_TYPES.bike = { name: 'Мотоцикл', vmax: 40, acc: 30, turn: 2.2, hp: 110, mass: .4, body: [.7, .5, 2.1], cab: [.1, .1, .1, 0], by: .7, wheel: [.25, .9], cam: [3.6, 8], bike: true };
 const TRAFFIC_KINDS = ['sedan', 'sedan', 'taxi', 'truck', 'van', 'suv', 'sport'];
 const KILLER_WEAPONS = [null, 'knife', 'knife', 'pistol', 'pistol', 'smg'];
 const KILLER_STATS = {
@@ -114,6 +122,8 @@ const S = {
   up: { hp: 0, dmg: 0, speed: 0, armor: 0, tower: 0, army: 0 },
   owned: ['fists', 'pistol'], ammo: { pistol: { mag: 12, reserve: 60 } },
   skin: 0, skins: [0], wskin: 0, wskins: [0], income: 0, grenades: GRENADE_MAX, unlocked: 1, diamonds: 5, dup: { hp: 0, dmg: 0, spd: 0, cash: 0, start: 0 }, cleared: [false, false, false, false, false],
+  stats: { kills: 0, heads: 0, drives: 0, wins: 0, bosses: 0, drops: 0, earned: 0 }, ach: {}, set: { sfx: 1, music: 1, vib: 1, quality: 2, sens: 1 },
+  daily: { last: '', streak: 0 }, turrets: [0, 0, 0, 0, 0, 0], records: {}, tutDone: false, refClaimed: false,
 };
 const R = { t: 0, hour: 9, slot: 1, prevSlot: 1, third: false, level: 0, levelChosen: false, menu: false, paused: true, dead: false, over: false, actor: 0,
   gunCd: 0, nadeCd: 0, reloadT: 0, reloadName: null, lastShot: -99, msgT: 0, saveT: 30, policeT: 2, alertT: -99, flash: 0, driving: null };
@@ -121,7 +131,7 @@ const SAVE_KEY = 'citywars3d_save_v1';
 function saveGame() {
   try {
     const raw = JSON.stringify({ santy: S.santy, up: S.up, owned: S.owned, ammo: S.ammo, skin: S.skin, skins: S.skins,
-      wskin: S.wskin, wskins: S.wskins, income: S.income, grenades: S.grenades, unlocked: S.unlocked, diamonds: S.diamonds, dup: S.dup, cleared: S.cleared });
+      wskin: S.wskin, wskins: S.wskins, income: S.income, grenades: S.grenades, unlocked: S.unlocked, diamonds: S.diamonds, dup: S.dup, cleared: S.cleared, stats: S.stats, ach: S.ach, set: S.set, daily: S.daily, turrets: S.turrets, records: S.records, tutDone: S.tutDone, refClaimed: S.refClaimed });
     localStorage.setItem(SAVE_KEY, raw);
     if (TG && TG.CloudStorage && TG.CloudStorage.setItem) TG.CloudStorage.setItem(SAVE_KEY, raw.length < 4000 ? raw : '');
     return true;
@@ -149,6 +159,14 @@ function loadGame() {
     S.diamonds = Math.round(n(d.diamonds, 0, 1e6, S.diamonds));
     for (const k in S.dup) S.dup[k] = Math.round(n(d.dup && d.dup[k], 0, MAX_LVL, 0));
     S.cleared = DIFFS.map((x, i) => !!(d.cleared && d.cleared[i]));
+    for (const k in S.stats) S.stats[k] = n(d.stats && d.stats[k], 0, 1e9, 0);
+    if (d.ach && typeof d.ach === 'object') S.ach = Object.assign({}, d.ach);
+    const st = d.set || {};
+    S.set = { sfx: n(st.sfx, 0, 1, 1), music: n(st.music, 0, 1, 1), vib: n(st.vib, 0, 1, 1), quality: Math.round(n(st.quality, 0, 2, 2)), sens: n(st.sens, .5, 2, 1) };
+    if (d.daily && typeof d.daily.last === 'string') S.daily = { last: d.daily.last, streak: Math.round(n(d.daily.streak, 0, 1e4, 0)) };
+    S.turrets = [0, 1, 2, 3, 4, 5].map((i) => Math.round(n(d.turrets && d.turrets[i], 0, 3, 0)));
+    if (d.records && typeof d.records === 'object') S.records = Object.assign({}, d.records);
+    S.tutDone = !!d.tutDone; S.refClaimed = !!d.refClaimed;
   } catch (e) { /* битый файл - начинаем с нуля */ }
 }
 loadGame();
@@ -233,6 +251,7 @@ function civOutfit() {
 }
 function buildCar(kind, col) {
   const cfg = CAR_TYPES[kind], g = new THREE.Group();
+  if (cfg.bike) return buildBike(cfg, g, col);
   const [bw, bh, bl] = cfg.body, [cw, ch, cl, cz] = cfg.cab, by = cfg.by;
   const body = box(g, bw, bh, bl, col, 0, by, 0);
   const cabY = by + bh / 2 + ch / 2 - .05;
@@ -336,7 +355,7 @@ const later = (fn, sec) => timers.push({ fn, t: R.t + sec });
 const removeFrom = (a, x) => { const i = a.indexOf(x); if (i >= 0) a.splice(i, 1); };
 const earn = (v) => {
   const a = v * D.reward;
-  if (NET.role === 'host' && R.actor) netCredit(R.actor, a); else S.santy += a * (1 + .1 * S.dup.cash);
+  if (NET.role === 'host' && R.actor) netCredit(R.actor, a); else { S.santy += a * (1 + .1 * S.dup.cash); bump('earned', a); sfx('coin'); }
 };
 const msg = (t, sec = 2.5) => { setText($('msg'), t); R.msgT = sec; };
 function addWanted(v) {
@@ -353,6 +372,7 @@ function tracer(a, b, red, dur = 0.08, noNet) {
   }
 }
 function boom(p, r) {
+  sfx('boom'); haptic('heavy');
   const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: .85 })); m.position.copy(p); scene.add(m);
   effects.push({ m, t: 0, dur: .3, boom: true, r });
 }
@@ -381,6 +401,7 @@ function killMob(m, src) {
   m.alive = false; removeFrom(mobs, m); removeFrom(units, m); scene.remove(m.bar);
   if (NET.role === 'host') netBroadcast({ t: 'dead', id: m.id });
   if (m.onDeath && !m.remote) m.onDeath(src);
+  if (src === 'player' && !m.remote && !m.tower && m.team !== 'blue') bump('kills');
   if (m.tower) { scene.remove(m.g); return; }
   m.hit.length = 0;                       // труп не мешает пулям
   corpses.push({ m, t: 0 });
@@ -428,7 +449,7 @@ function makeTower(team) {
   };
   m.onDeath = () => { if (team === 'red') earnAll(500); };
   m.update = (dt) => {
-    m.cd -= dt; m.spawnT -= dt;
+    m.cd -= dt; m.spawnT -= dt; if (team === 'red') bossAndRaid(m, dt);
     if (m.spawnT <= 0) {
       if (team === 'blue') { m.spawnT = Math.max(5, 12 - 1.2 * S.up.army); if (units.filter((u) => u.team === 'blue').length < 12) spawnUnit('blue', pick(['tank', 'rogue', 'archer', 'archer'])); }
       else { m.spawnT = Math.max(4.5 * D.spawn, (9 - R.t / 120) * D.spawn); if (units.filter((u) => u.team === 'red').length < D.cap) { spawnUnit('red', pick(['tank', 'rogue', 'archer', 'archer'])); if (Math.random() < .25) spawnUnit('red', pick(['rogue', 'archer'])); } }
@@ -449,6 +470,7 @@ function makeTower(team) {
 /* ---------- юниты ---------- */
 function unitPalette(team, kind) {
   const h = team === 'blue' ? 210 : 0;
+  if (kind === 'boss') return { skin: hsl(0, .6, .35), shirt: hsl(0, .9, .25), pants: hsl(0, 0, .08), hair: null, shoes: hsl(0, 0, .05), hat: hsl(48, .9, .5), glasses: true };
   if (kind === 'tank') return { skin: hsl(25, .4, .65), shirt: hsl(h, .8, .4), pants: hsl(h, .5, .25), hair: null, shoes: hsl(0, 0, .1), hat: hsl(0, 0, .35), glasses: false };
   if (kind === 'rogue') return { skin: hsl(25, .4, .65), shirt: hsl(h, .6, .22), pants: hsl(0, 0, .1), hair: null, shoes: hsl(0, 0, .08), hat: hsl(h, .7, .2), glasses: true };
   return { skin: hsl(25, .4, .75), shirt: hsl(h, .85, .6), pants: hsl(120, .6, .25), hair: hsl(30, .6, .35), shoes: hsl(25, .6, .25), hat: hsl(120, .7, .35), glasses: false };
@@ -462,6 +484,7 @@ function spawnUnit(team, kind) {
   addHitboxes(m, s); units.push(m); m.ukind = kind;
   m.onDeath = (src) => {
     if (team !== 'red') return;
+    if (kind === 'boss') { bossDefeated(src); return; }
     if (src === 'player') { earn(cfg.reward); missionEvent('killunits'); } else if (src === 'blue') { earn(cfg.reward * .4); missionEvent('killunits'); }
   };
   m.update = (dt) => {
@@ -691,7 +714,7 @@ function equipGrenade() {
 function startReload() {
   const n = SLOTS[R.slot]; if (!WEAPONS[n] || R.reloadT > 0) return;
   const a = S.ammo[n]; if (!a || a.mag >= WEAPONS[n].mag || a.reserve <= 0) return;
-  R.reloadT = n === 'rpg' ? 2 : 1.3; R.reloadName = n; msg('Перезарядка...', 1.2);
+  R.reloadT = n === 'rpg' ? 2 : 1.3; R.reloadName = n; msg('Перезарядка...', 1.2); sfx('reload');
 }
 function finishReload() {
   if (R.reloadName !== SLOTS[R.slot]) { R.reloadName = null; return; }
@@ -705,7 +728,7 @@ function buildTargets() { const t = occluders.slice(); for (const m of mobs) if 
 function castRay(o, d, far, targets) { ray.set(o, d); ray.far = far; const h = ray.intersectObjects(targets, false); return h.length ? h[0] : null; }
 function applyHit(h, base) {
   const m = h.object.userData.mob; if (!m || !m.alive || m.team === 'blue') return;
-  const head = h.object.userData.head; hurtMob(m, base * (head ? HEAD_MULT : 1), 'player'); if (head) msg('ХЕДШОТ!', .8);
+  const head = h.object.userData.head; hurtMob(m, base * (head ? HEAD_MULT : 1), 'player'); if (head) { msg('ХЕДШОТ!', .8); sfx('head'); haptic('medium'); bump('heads'); } else sfx('hit');
 }
 const dmgMult = () => 1 + .15 * S.up.dmg + .1 * S.dup.dmg;
 function explode(p, radius, dmg) {
@@ -721,7 +744,7 @@ function fire(name) {
   const w = WEAPONS[name], a = S.ammo[name];
   if (R.reloadT > 0) return;
   if (a.mag <= 0) { if (a.reserve > 0) startReload(); else msg('Нет патронов! Магазин', 1.5); return; }
-  a.mag--; R.gunCd = w.cd; R.lastShot = R.t;
+  a.mag--; R.gunCd = w.cd; R.lastShot = R.t; sfx(name === 'rpg' || name === 'shotgun' || name === 'sniper' ? name : 'shot'); haptic('light');
   vm.position.z = -.5; later(() => { vm.position.z = -.65; }, .06);
   aimDir(_d); _o.copy(camera.position); if (R.third) _o.addScaledVector(_d, 4);
   _r.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); const sp = Math.sin(P.pitch), cp = Math.cos(P.pitch);
@@ -753,7 +776,7 @@ function throwGrenade() {
 function hurtPlayer(d) {
   if (R.dead || R.over) return;
   if (R.driving && R.driving.hp > 0) { damageCar(R.driving, d * D.taken); return; }
-  S.hp -= d * (1 - .08 * S.up.armor) * D.taken; R.flash = .35;
+  S.hp -= d * (1 - .08 * S.up.armor) * D.taken; R.flash = .35; haptic('medium'); sfx('hurt');
   if (S.hp <= 0) { S.hp = 0; R.dead = true; msg('ВЫ ПОГИБЛИ... возрождение через 3 сек.', 3); later(respawn, 3); }
 }
 function respawn() {
@@ -775,7 +798,7 @@ function enterCar() {
     if (best.remote || (best.owner !== -1 && best.owner !== NET.myId)) { msg('Машину занял другой игрок'); return; }
     best.owner = NET.myId; if (NET.role === 'guest') netSendHost({ t: 'car', ci: carIndex(best), on: 1 });
   }
-  R.driving = best; P.group.visible = false; vm.visible = false; msg('За рулём: ' + best.cfg.name);
+  R.driving = best; P.group.visible = false; vm.visible = false; msg('За рулём: ' + best.cfg.name); bump('drives'); sfx('door');
 }
 function exitCar() {
   const c = R.driving; R.driving = null; P.group.visible = true;
@@ -794,7 +817,7 @@ function exitCar() {
 }
 
 /* ======================= задания ======================= */
-const missions = [], MISSION_POOL = ['killunits', 'towerdmg', 'drive', 'hit', 'killcops'];
+const missions = [], MISSION_POOL = ['killunits', 'towerdmg', 'drive', 'hit', 'killcops', 'chase', 'defend', 'drops'];
 function beam(x, z, col) {
   const m = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .55 })); m.scale.set(1.2, 90, 1.2); m.position.set(x, 45, z); return m;
 }
@@ -806,6 +829,8 @@ function createMission(kind) {
   else if (kind === 'drive') {
     const z = rnd(-90, 90); q.pos = { x: rnd(-3, 3), z }; q.reward = Math.round(60 + Math.abs(z - playerPos().z) * .5); q.title = 'Доедь на машине до метки';
     q.marker = beam(q.pos.x, z, 0xffee33); scene.add(q.marker);
+  } else if (extMission(q)) {
+    /* погоня, оборона, посылки */
   } else {
     q.reward = 300; q.title = 'ЗАКАЗ: убей цель'; const p = streetPos();
     const t = makeCivilian(p.x, p.z, { hp: 150, target: true, outfit: { skin: hsl(25, .35, .8), shirt: hsl(0, 0, 1), pants: hsl(0, 0, .95), hair: hsl(0, 0, .05), shoes: hsl(48, .9, .4), hat: hsl(0, 0, 1), glasses: true } });
@@ -830,6 +855,7 @@ function missionEvent(kind, n = 1) {
   for (const q of missions.slice()) if (q.kind === kind) { q.prog += n; if (q.prog >= q.goal) completeMission(q); }
 }
 function missionLine(q) {
+  const extra = extMissionLine(q); if (extra) return extra;
   if (q.kind === 'drive') return q.title + ' (' + Math.round(dist2(playerPos(), q.pos)) + ' м) +' + q.reward;
   if (q.kind === 'hit') return q.title + ' (' + (q.target && q.target.alive ? Math.round(dist2(playerPos(), q.target.g.position)) : 0) + ' м) +' + q.reward;
   return q.title + ' ' + Math.floor(q.prog) + '/' + q.goal + ' +' + q.reward;
@@ -855,7 +881,7 @@ function buyIncome() { if (S.income < MAX_LVL && pay(incomeCost(S.income))) { S.
 function repairTower() { const t = towers.blue; if (t.alive && pay(100)) { t.hp = Math.min(t.maxHp, t.hp + 600); setBar(t); } }
 function hire(kind) { if (pay(UNIT_TYPES[kind].cost)) { spawnUnit('blue', kind); msg(UNIT_TYPES[kind].name + ' нанят!', 1); } }
 let shopTab = 'weapons';
-const TABS = [['weapons', 'Оружие'], ['upgrades', 'Прокачка'], ['skins', 'Скины'], ['wskins', 'Окраска'], ['income', 'Доход'], ['tower', 'Башня']];
+const TABS = [['weapons', 'Оружие'], ['upgrades', 'Прокачка'], ['skins', 'Скины'], ['wskins', 'Окраска'], ['income', 'Доход'], ['tower', 'Башня'], ['defense', 'Оборона']];
 function shopRows(tab) {
   const rows = [];
   if (tab === 'weapons') {
@@ -871,9 +897,11 @@ function shopRows(tab) {
   } else if (tab === 'income') {
     rows.push(['Сейчас: +' + INCOME_RATES[S.income] + ' сант/сек (ур. ' + S.income + '/' + MAX_LVL + ')', null]);
     rows.push(S.income >= MAX_LVL ? ['Доход на максимуме', null] : ['Улучшить до ур.' + (S.income + 1) + ' (+' + INCOME_RATES[S.income + 1] + '/сек) - ' + incomeCost(S.income), buyIncome]);
+  } else if (tab === 'defense') {
+    defenseRows(rows);
   } else {
     rows.push(['Починить башню (+600 HP) - 100', repairTower]);
-    for (const k of Object.keys(UNIT_TYPES)) rows.push(['Нанять: ' + UNIT_TYPES[k].name + ' - ' + UNIT_TYPES[k].cost, () => hire(k)]);
+    for (const k of Object.keys(UNIT_TYPES).filter((x) => x !== 'boss')) rows.push(['Нанять: ' + UNIT_TYPES[k].name + ' - ' + UNIT_TYPES[k].cost, () => hire(k)]);
   }
   return rows;
 }
@@ -895,7 +923,7 @@ function setMenu(open) {
 }
 function setPause(open) {
   if (!R.levelChosen) return;
-  R.paused = open && NET.role === 'solo'; $('pause').style.display = open ? 'flex' : 'none';   // в мультиплеере игра не ставится на паузу
+  R.paused = open && NET.role === 'solo'; $('pause').style.display = open ? 'flex' : 'none'; if (open) silenceLoops();   // в мультиплеере игра не ставится на паузу
   if (open) { saveGame(); if (document.exitPointerLock) document.exitPointerLock(); }
 }
 
@@ -919,8 +947,9 @@ function drawMini() {
   const W = 116, c = miniCtx; c.clearRect(0, 0, W, W); c.fillStyle = '#2a4a2a'; c.fillRect(0, 0, W, W); c.fillStyle = '#555'; c.fillRect(W / 2 - 4, 0, 8, W);
   const pt = (x, z, col, r) => { c.fillStyle = col; c.beginPath(); c.arc(W / 2 + clamp(x / (2 * HALF_X), -.5, .5) * W, W / 2 - clamp(z / (2 * HALF_Z), -.5, .5) * W, r, 0, 6.3); c.fill(); };
   if (towers.blue.alive) pt(0, -TOWER_Z, '#3af', 5); if (towers.red.alive) pt(0, TOWER_Z, '#f33', 5);
-  for (const q of missions) { if (q.kind === 'drive') pt(q.pos.x, q.pos.z, '#fe3', 3.5); else if (q.kind === 'hit' && q.target && q.target.alive) pt(q.target.g.position.x, q.target.g.position.z, '#fe3', 3.5); }
+  for (const q of missions) { if (q.kind === 'drive') pt(q.pos.x, q.pos.z, '#fe3', 3.5); else if ((q.kind === 'hit' || q.kind === 'chase') && q.target && q.target.alive) pt(q.target.g.position.x, q.target.g.position.z, '#fe3', 3.5); }
   for (const car of playerCars) pt(car.g.position.x, car.g.position.z, '#aaa', 2.5);
+  for (const d of drops) pt(d.x, d.z, '#ffe94a', 3);
   for (const m of mobs) if (m.kind === 'traffic') pt(m.g.position.x, m.g.position.z, '#aaa', 2.5);
   const pp = playerPos(); pt(pp.x, pp.z, '#fff', 3.5);
 }
@@ -968,7 +997,7 @@ function finishGame(win) {   // выдаёт награды этому игро�
     if (next < DIFFS.length) { if (S.unlocked < next + 1) S.unlocked = next + 1; t = 'ПОБЕДА! Открыт уровень: ' + DIFFS[next].name; }
     else t = 'ПОБЕДА! Вы прошли все уровни!';
     const dia = (S.cleared[R.level] ? 1 : DIA_FIRST[R.level]) + (NET.role !== 'solo' ? 1 : 0);
-    S.cleared[R.level] = true; S.diamonds += dia;
+    S.cleared[R.level] = true; S.diamonds += dia; bump('wins'); recordWin();
     t += '\nБонус: +' + bonus + ' сантов, +' + dia + ' алмазов';
   } else t = 'ПОРАЖЕНИЕ... Ваша башня разрушена';
   saveGame(); return t;
@@ -1062,7 +1091,7 @@ function updateCamera() {
   camera.rotation.set(P.pitch, P.yaw + Math.PI, R.dead ? 1.2 : 0);
 }
 function step(dt) {
-  if (!R.paused) { updateWorld(dt); updatePlayer(dt); updateMobs(dt); netTick(dt); updateAvatars(dt); }
+  if (!R.paused) { updateWorld(dt); updatePlayer(dt); updateMobs(dt); netTick(dt); updateAvatars(dt); extUpdate(dt); }
   updateCamera(); updateUI(dt);
 }
 let lastT = 0;
@@ -1104,7 +1133,7 @@ function pointerZone(id, onMove, onStart, onEnd) {
     stick.x = x / l * k; stick.y = y / l * k; knob.style.transform = 'translate(' + stick.x * 30 + 'px,' + -stick.y * 30 + 'px)';
   }, (e) => { ox = e.clientX; oy = e.clientY; base.style.display = 'block'; base.style.left = ox + 'px'; base.style.top = oy + 'px'; },
   () => { stick.x = stick.y = 0; base.style.display = 'none'; knob.style.transform = ''; });
-  pointerZone('lookZone', (dx, dy) => { if (R.driving || R.menu || R.paused || R.dead) return; P.yaw -= dx * .006; P.pitch = clamp(P.pitch - dy * .006, -1.2, 1.2); });
+  pointerZone('lookZone', (dx, dy) => { if (R.driving || R.menu || R.paused || R.dead) return; P.yaw -= dx * .006 * S.set.sens; P.pitch = clamp(P.pitch - dy * .006 * S.set.sens, -1.2, 1.2); });
 }
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true; if (e.repeat) return;
@@ -1117,7 +1146,7 @@ window.addEventListener('wheel', (e) => { if (!R.menu && !R.paused) cycleSlot(e.
 canvas.addEventListener('mousedown', (e) => { if (e.button === 0 && document.pointerLockElement === canvas) { input.fire = true; input.click = true; } });
 window.addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
 canvas.addEventListener('click', () => { if (!R.menu && !R.paused && !('ontouchstart' in window) && canvas.requestPointerLock) canvas.requestPointerLock(); });
-window.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas && !R.driving && !R.dead) { P.yaw -= e.movementX * .0025; P.pitch = clamp(P.pitch - e.movementY * .0025, -1.2, 1.2); } });
+window.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas && !R.driving && !R.dead) { P.yaw -= e.movementX * .0025 * S.set.sens; P.pitch = clamp(P.pitch - e.movementY * .0025 * S.set.sens, -1.2, 1.2); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); if (!R.menu) setPause(true); } });
 window.addEventListener('beforeunload', saveGame);
 
@@ -1194,8 +1223,8 @@ function buildSnapshot() {
     mb.push([m.id, m.kind, m.team, r2(m.g.position.x), r2(m.g.position.z), r2(m.g.rotation.y), r1(m.hp), r1(m.maxHp), sub]);
   }
   const mk = [];
-  for (const q of missions) { if (q.kind === 'drive') mk.push([q.pos.x, q.pos.z, 0xffee33]); else if (q.kind === 'hit' && q.target && q.target.alive) mk.push([r1(q.target.g.position.x), r1(q.target.g.position.z), 0x33eeff]); }
-  return { t: 's', h: r2(R.hour), w: r2(S.wanted), tw: [r1(towers.blue.hp), towers.blue.maxHp, r1(towers.red.hp), towers.red.maxHp], ms: missions.map(missionLine), mk, pl, mb };
+  for (const q of missions) { if (q.kind === 'drive') mk.push([q.pos.x, q.pos.z, 0xffee33]); else if ((q.kind === 'hit' || q.kind === 'chase') && q.target && q.target.alive) mk.push([r1(q.target.g.position.x), r1(q.target.g.position.z), 0x33eeff]); }
+  return { t: 's', tu: turretLv.slice(), h: r2(R.hour), w: r2(S.wanted), tw: [r1(towers.blue.hp), towers.blue.maxHp, r1(towers.red.hp), towers.red.maxHp], ms: missions.map(missionLine), mk, pl, mb };
 }
 function createRemoteMob(e) {
   const [id, kind, team, x, z, ry, hp, maxHp, sub] = e; let m = null;
@@ -1215,7 +1244,7 @@ function syncBeams(mk) {
   NET.beams.forEach((b, i) => { b.position.x = mk[i][0]; b.position.z = mk[i][1]; });
 }
 function applySnapshot(m) {
-  R.hour = m.h; S.wanted = m.w; NET.ms = m.ms;
+  R.hour = m.h; S.wanted = m.w; NET.ms = m.ms; syncTurrets(m.tu);
   towers.blue.hp = m.tw[0]; towers.blue.maxHp = m.tw[1]; towers.red.hp = m.tw[2]; towers.red.maxHp = m.tw[3]; setBar(towers.blue); setBar(towers.red);
   syncBeams(m.mk);
   const seen = {};
@@ -1325,7 +1354,7 @@ function guestOnData(m) {
   else if (m.t === 'fx') {
     if (m.k === 't') tracer(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b), !!m.r, m.d, true);
     else if (m.k === 'boom') boom(new THREE.Vector3(m.x, m.y, m.z), m.r);
-  } else if (m.t === 'end') { R.over = true; showEnd(finishGame(!!m.win)); }
+  } else if (m.t === 'boss') { bossReward(); } else if (m.t === 'end') { R.over = true; showEnd(finishGame(!!m.win)); }
 }
 function hostLost() { R.over = true; showEnd('Связь с хостом потеряна.\nВернитесь в меню и создайте комнату заново.'); }
 
@@ -1392,10 +1421,10 @@ function guestStart(m) {
 /* ---------- меню, лобби и алмазная прокачка ---------- */
 function addRow(parent, label, fn) {
   const row = document.createElement('div'), b = document.createElement('button'); row.className = 'row'; b.textContent = label;
-  if (fn) b.addEventListener('click', fn); else b.className = 'dis';
+  if (fn) b.addEventListener('click', () => { sfx('click'); fn(); }); else b.className = 'dis';
   row.appendChild(b); parent.appendChild(row); return b;
 }
-function showOverlay(id) { for (const k of ['menu', 'levels', 'lobby', 'dia']) $(k).style.display = k === id ? 'flex' : 'none'; }
+function showOverlay(id) { for (const k of ['menu', 'levels', 'lobby', 'dia', 'ext']) $(k).style.display = k === id ? 'flex' : 'none'; }
 function hideAllMenus() { showOverlay(''); }
 function renderMenu() {
   const b = $('menuBody'); b.innerHTML = '';
@@ -1403,6 +1432,7 @@ function renderMenu() {
   addRow(b, 'Одиночная игра', () => { renderLevels(); showOverlay('levels'); });
   addRow(b, 'Мультиплеер (до 4 игроков)', () => { renderLobby(); showOverlay('lobby'); });
   addRow(b, 'Алмазная прокачка', () => { renderDia(); showOverlay('dia'); });
+  extMenuRows(b);
 }
 function renderLobby() {
   const b = $('lobbyBody'); b.innerHTML = '';
@@ -1451,16 +1481,386 @@ function renderDia() {
   addRow(b, 'Назад', () => { NET.diaNote = ''; renderMenu(); showOverlay('menu'); });
 }
 
+/* ======================= дополнения: звук, награды, боссы, оборона, посылки, погода ======================= */
+const LEADERBOARD_URL = '';   // адрес воркера таблицы лидеров (cloudflare/leaderboard_worker.js); пусто = только личные рекорды
+const UID = (() => {
+  try { const u = TG && TG.initDataUnsafe && TG.initDataUnsafe.user; if (u && u.id) return String(u.id); } catch (e) {}
+  let v = localStorage.getItem('cw3d_uid'); if (!v) { v = 'u' + Math.floor(Math.random() * 1e9); try { localStorage.setItem('cw3d_uid', v); } catch (e) {} } return v;
+})();
+const ext = { startT: null, tutShown: false, tutPage: 0, tutMenu: false, note: '', lastResult: '', title: '', fn: null, hapticT: 0, lbLevel: 0 };
+UNIT_TYPES.boss = { name: 'Босс', cost: 0, hp: 3200, speed: 2.4, dmg: 55, range: 3.6, cd: 1.6, scale: 3.0, reward: 400, weapon: 'sword' };
+
+/* ---------- звук (всё синтезируется на лету, без файлов) ---------- */
+let AC = null, master = null, sfxGain = null, musicGain = null, noiseBuf = null, eng = null, rainSnd = null, musNext = 0, musStep = 0;
+const sfxLast = {};
+function audioInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
+    AC = new Ctx(); master = AC.createGain(); master.gain.value = .8; master.connect(AC.destination);
+    sfxGain = AC.createGain(); sfxGain.connect(master); musicGain = AC.createGain(); musicGain.connect(master);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const ch = noiseBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    applyAudioSettings();
+  } catch (e) { AC = null; }
+}
+function applyAudioSettings() { if (!AC) return; sfxGain.gain.value = S.set.sfx; musicGain.gain.value = .35 * S.set.music; }
+function tone(freq, dur, type, vol, slide, delay, out, at) {
+  const t = (at === undefined ? AC.currentTime : at) + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(out || sfxGain); o.start(t); o.stop(t + dur + .02);
+}
+function noise(dur, vol, cut, delay) {
+  const t = AC.currentTime + (delay || 0), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = cut; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(sfxGain); s.start(t); s.stop(t + dur + .02);
+}
+function sfx(name) {
+  if (!AC || !S.set.sfx) return;
+  const now = AC.currentTime, gap = { coin: .08, hit: .05, shot: .04, boom: .08 }[name] || .02;
+  if (sfxLast[name] !== undefined && now - sfxLast[name] < gap) return; sfxLast[name] = now;
+  if (name === 'shot') { noise(.09, .35, 3500); tone(220, .09, 'square', .12, -150); }
+  else if (name === 'shotgun') { noise(.25, .5, 2500); tone(120, .2, 'sawtooth', .15, -80); }
+  else if (name === 'sniper') { noise(.35, .5, 4500); tone(90, .35, 'sine', .35, -50); }
+  else if (name === 'rpg') { noise(.5, .45, 1500); tone(200, .4, 'sawtooth', .12, -150); }
+  else if (name === 'boom') { noise(.7, .7, 900); tone(110, .6, 'sine', .6, -85); }
+  else if (name === 'coin') { tone(1318, .09, 'square', .06); tone(1760, .12, 'square', .06, 0, .07); }
+  else if (name === 'hit') noise(.04, .22, 1800);
+  else if (name === 'head') { tone(1500, .1, 'triangle', .25, -400); noise(.05, .3, 3000); }
+  else if (name === 'hurt') tone(140, .18, 'sawtooth', .22, -60);
+  else if (name === 'reload') { noise(.03, .3, 6000); noise(.04, .3, 5000, .25); }
+  else if (name === 'door') tone(90, .12, 'square', .2, -30);
+  else if (name === 'click') tone(900, .04, 'square', .08);
+  else if (name === 'ach') [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'triangle', .22, 0, i * .09));
+  else if (name === 'siren') { tone(400, .5, 'sawtooth', .2, 400); tone(800, .5, 'sawtooth', .2, -400, .5); }
+  else if (name === 'pickup') [660, 880, 1320].forEach((f, i) => tone(f, .12, 'sine', .25, 0, i * .07));
+}
+function haptic(kind) {
+  if (!S.set.vib) return; const now = Date.now(); if (now - ext.hapticT < 70) return; ext.hapticT = now;
+  try {
+    if (TG && TG.HapticFeedback && TG.HapticFeedback.impactOccurred) TG.HapticFeedback.impactOccurred(kind);
+    else if (navigator.vibrate) navigator.vibrate(kind === 'heavy' ? 40 : kind === 'medium' ? 20 : 8);
+  } catch (e) {}
+}
+function engineUpdate() {
+  if (!AC) return; const c = R.driving, on = !!c && !R.dead && !R.over && S.set.sfx > 0;
+  if (on && !eng) { eng = { o: AC.createOscillator(), g: AC.createGain() }; eng.o.type = 'sawtooth'; eng.g.gain.value = 0; eng.o.connect(eng.g); eng.g.connect(sfxGain); eng.o.start(); }
+  if (eng) { const v = on ? Math.abs(c.speed) : 0; eng.o.frequency.value = 45 + v * 6 + (c && c.kind === 'bike' ? 45 : 0); eng.g.gain.value = on ? .035 + Math.min(.07, v * .003) : 0; }
+}
+function rainSound(on) {
+  if (!AC) return;
+  if (on && !rainSnd) { const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'lowpass'; f.frequency.value = 2500; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(sfxGain); s.start(); rainSnd = { g }; }
+  if (rainSnd) rainSnd.g.gain.value = on && S.set.sfx ? .09 : 0;
+}
+function silenceLoops() { if (eng) eng.g.gain.value = 0; if (rainSnd) rainSnd.g.gain.value = 0; }
+function musicUpdate() {
+  if (!AC || !S.set.music || !R.levelChosen) return;
+  const now = AC.currentTime; if (musNext < now - .5) musNext = now;
+  const ARP = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], f = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  while (musNext < now + .25) {
+    const st = musStep % 32, chord = ARP[Math.floor(st / 8)];
+    tone(f(chord[st % 3] + 12 * (st % 2)), .11, 'square', .07, 0, 0, musicGain, musNext);
+    if (st % 4 === 0) tone(f(chord[0] - 24), .3, 'sine', .35, 0, 0, musicGain, musNext);
+    if (st % 4 === 2) tone(150, .09, 'sine', .25, -100, 0, musicGain, musNext);
+    musNext += .125; musStep++;
+  }
+}
+
+/* ---------- достижения, ежедневная награда, рекорды ---------- */
+const ACH = [
+  { id: 'drive', name: 'Первая поездка', desc: 'Сядь за руль', stat: 'drives', goal: 1, dia: 1 },
+  { id: 'kills100', name: 'Охотник', desc: 'Убей 100 врагов', stat: 'kills', goal: 100, dia: 3 },
+  { id: 'kills500', name: 'Легенда', desc: 'Убей 500 врагов', stat: 'kills', goal: 500, dia: 8 },
+  { id: 'heads25', name: 'Меткий глаз', desc: '25 хедшотов', stat: 'heads', goal: 25, dia: 3 },
+  { id: 'win', name: 'Победитель', desc: 'Выиграй уровень', stat: 'wins', goal: 1, dia: 3 },
+  { id: 'boss', name: 'Гроза боссов', desc: 'Победи босса', stat: 'bosses', goal: 1, dia: 5 },
+  { id: 'drops5', name: 'Везунчик', desc: 'Подбери 5 посылок', stat: 'drops', goal: 5, dia: 2 },
+  { id: 'rich', name: 'Богач', desc: 'Заработай 10000 сантов', stat: 'earned', goal: 10000, dia: 4 },
+];
+function bump(k, n = 1) {
+  S.stats[k] = (S.stats[k] || 0) + n;
+  for (const a of ACH) if (!S.ach[a.id] && S.stats[a.stat] >= a.goal) { S.ach[a.id] = true; S.diamonds += a.dia; msg('Достижение «' + a.name + '»  +' + a.dia + ' алмазов', 3.5); sfx('ach'); saveGame(); }
+}
+const dayStr = (d) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+function dailyInfo() {
+  const today = dayStr(new Date()); if (S.daily.last === today) return null;
+  const yesterday = dayStr(new Date(Date.now() - 864e5)), streak = S.daily.last === yesterday ? S.daily.streak + 1 : 1;
+  return { streak, dia: Math.min(1 + Math.floor(streak / 2), 4), santy: 100 * Math.min(streak, 7) };
+}
+function claimDaily() {
+  const i = dailyInfo(); if (!i) return;
+  S.daily = { last: dayStr(new Date()), streak: i.streak }; S.diamonds += i.dia; S.santy += i.santy; sfx('ach'); saveGame();
+}
+const fmtTime = (s) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+function recordWin() {
+  const time = Math.max(1, Math.round(R.t - (ext.startT || 0))), r = S.records[R.level] || { best: 0, wins: 0 };
+  r.wins++; if (!r.best || time < r.best) r.best = time; S.records[R.level] = r;
+  ext.lastResult = 'Я прошёл уровень «' + DIFFS[R.level].name + '» в City Wars 3D за ' + fmtTime(time) + '! Сможешь быстрее?';
+  if (LEADERBOARD_URL) fetch(LEADERBOARD_URL + '/score', { method: 'POST', body: JSON.stringify({ uid: UID, name: NAME, level: R.level, time }) }).catch(() => {});
+}
+
+/* ---------- Telegram: поделиться и пригласить ---------- */
+function shareText(text, link) {
+  const url = link || (location.origin + location.pathname);
+  try {
+    if (TG && TG.openTelegramLink) TG.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text));
+    else if (navigator.share) navigator.share({ text, url });
+    else if (navigator.clipboard) { navigator.clipboard.writeText(text + ' ' + url); msg('Скопировано', 2); }
+  } catch (e) {}
+}
+function shareInvite() {
+  if (BOT_LINK) shareText('Го в City Wars 3D! По моей ссылке тебе +5 алмазов', BOT_LINK + (BOT_LINK.includes('?') ? '&' : '?') + 'startapp=r_' + UID);
+  else shareText('Го в City Wars 3D!');
+}
+
+/* ---------- окна: настройки, достижения, рекорды, обучение ---------- */
+function note(b, t) { const d = document.createElement('div'); d.className = 'note'; d.textContent = t; b.appendChild(d); }
+function openExt(title, fn) {
+  ext.title = title; ext.fn = fn; const b = $('extBody'); b.innerHTML = ''; setHTML($('extHead'), title); fn(b);
+  if (R.levelChosen) $('ext').style.display = 'flex'; else showOverlay('ext');
+}
+function closeExt() { if (R.levelChosen) $('ext').style.display = 'none'; else { renderMenu(); showOverlay('menu'); } }
+function applySettings() {
+  applyAudioSettings();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [.75, 1, 1.5][S.set.quality])); resize();
+}
+function renderSettings(b) {
+  const change = (fn) => () => { fn(); applySettings(); saveGame(); openExt('Настройки', renderSettings); };
+  const onOff = (v) => (v ? 'вкл' : 'выкл'), SENS = [.5, .75, 1, 1.25, 1.5, 2];
+  addRow(b, 'Звуки: ' + onOff(S.set.sfx), change(() => { S.set.sfx = S.set.sfx ? 0 : 1; if (!S.set.sfx) silenceLoops(); }));
+  addRow(b, 'Музыка: ' + onOff(S.set.music), change(() => { S.set.music = S.set.music ? 0 : 1; }));
+  addRow(b, 'Вибрация: ' + onOff(S.set.vib), change(() => { S.set.vib = S.set.vib ? 0 : 1; }));
+  addRow(b, 'Графика: ' + ['низкая (быстрее)', 'средняя', 'высокая'][S.set.quality], change(() => { S.set.quality = (S.set.quality + 1) % 3; }));
+  addRow(b, 'Чувствительность обзора: ' + Math.round(S.set.sens * 100) + '%', change(() => { S.set.sens = SENS[(SENS.indexOf(S.set.sens) + 1) % SENS.length]; }));
+  addRow(b, 'Назад', closeExt);
+}
+function renderAch(b) {
+  for (const a of ACH) addRow(b, (S.ach[a.id] ? '✓ ' : '') + a.name + ': ' + a.desc + ' (' + Math.min(Math.floor(S.stats[a.stat] || 0), a.goal) + '/' + a.goal + ')  +' + a.dia + ' алм.', null);
+  addRow(b, 'Назад', closeExt);
+}
+function renderRecords(b) {
+  DIFFS.forEach((d, i) => { const r = S.records[i]; addRow(b, d.name + ': ' + (r ? 'лучшее ' + fmtTime(r.best) + ', побед ' + r.wins : 'ещё не пройден'), null); });
+  note(b, 'Убийств: ' + Math.floor(S.stats.kills) + ',  хедшотов: ' + Math.floor(S.stats.heads) + ',  боссов: ' + Math.floor(S.stats.bosses));
+  if (LEADERBOARD_URL) addRow(b, 'Таблица лидеров: ' + DIFFS[ext.lbLevel].name, () => openExt('Лучшие игроки', renderTop));
+  else note(b, 'Онлайн-таблица лидеров пока не подключена.');
+  addRow(b, 'Назад', closeExt);
+}
+function renderTop(b) {
+  note(b, 'Уровень: ' + DIFFS[ext.lbLevel].name + '. Загружаю...');
+  fetch(LEADERBOARD_URL + '/top?level=' + ext.lbLevel).then((r) => r.json()).then((list) => {
+    b.innerHTML = ''; note(b, 'Уровень: ' + DIFFS[ext.lbLevel].name);
+    list.forEach((e, i) => addRow(b, (i + 1) + '. ' + e.name + ' - ' + fmtTime(e.time), null));
+    addRow(b, 'Следующий уровень', () => { ext.lbLevel = (ext.lbLevel + 1) % DIFFS.length; openExt('Лучшие игроки', renderTop); }); addRow(b, 'Назад', closeExt);
+  }).catch(() => { note(b, 'Не удалось загрузить'); addRow(b, 'Назад', closeExt); });
+}
+const TUT = [
+  ['Цель', 'Защити синюю башню и уничтожь красную. Твои бойцы идут вперёд сами, помогай им.'],
+  ['Управление', 'Левая половина экрана - джойстик, правая - обзор. Кнопки: огонь, прыжок, машина, граната, магазин. На компьютере: WASD, мышь, E, R, G, B.'],
+  ['Оружие и транспорт', 'Оружие меняется в хотбаре внизу. Подойди к машине или мотоциклу и нажми кнопку машины.'],
+  ['Награды', 'Санты тратятся в магазине (оружие, прокачка, турели). Алмазы дают за победы, достижения и ежедневные входы.'],
+];
+function renderTutorial(b) {
+  const p = TUT[ext.tutPage]; setHTML($('extHead'), p[0] + ' (' + (ext.tutPage + 1) + '/' + TUT.length + ')'); note(b, p[1]);
+  const last = ext.tutPage === TUT.length - 1;
+  addRow(b, last ? 'Понятно, играем!' : 'Далее', () => {
+    if (!last) { ext.tutPage++; b.innerHTML = ''; renderTutorial(b); return; }
+    ext.tutPage = 0;
+    if (ext.tutMenu) { ext.tutMenu = false; closeExt(); return; }
+    S.tutDone = true; saveGame(); $('ext').style.display = 'none'; if (NET.role === 'solo') R.paused = false;
+  });
+}
+function startTutorial() {
+  ext.tutPage = 0; ext.tutMenu = false; if (NET.role === 'solo') R.paused = true;
+  const b = $('extBody'); b.innerHTML = ''; renderTutorial(b); $('ext').style.display = 'flex';
+}
+function extMenuRows(b) {
+  const di = dailyInfo();
+  if (ext.note) note(b, ext.note);
+  if (di) addRow(b, 'Ежедневная награда, день ' + di.streak + ' (+' + di.dia + ' алм. и +' + di.santy + ' сантов) - ЗАБРАТЬ', () => { claimDaily(); renderMenu(); });
+  addRow(b, 'Достижения', () => openExt('Достижения', renderAch));
+  addRow(b, 'Рекорды', () => openExt('Рекорды', renderRecords));
+  addRow(b, 'Пригласить друга', shareInvite);
+  addRow(b, 'Настройки', () => openExt('Настройки', renderSettings));
+  addRow(b, 'Как играть', () => { ext.tutPage = 0; ext.tutMenu = true; openExt('Как играть', renderTutorial); });
+}
+
+/* ---------- босс и ночной рейд (считает хост) ---------- */
+function bossAndRaid(m, dt) {
+  if (!R.levelChosen) return;
+  if (m.bossT === undefined) m.bossT = 150 * D.spawn;
+  m.bossT -= dt;
+  if (m.bossT <= 0 && !R.over && !units.some((u) => u.cfg === UNIT_TYPES.boss)) { m.bossT = 200 * D.spawn; spawnUnit('red', 'boss'); msg('БОСС ИДЁТ НА ТВОЮ БАШНЮ!', 3.5); sfx('siren'); haptic('heavy'); }
+  const night = R.hour >= 22 || R.hour < 4;
+  if (night && !m.raided) { m.raided = true; msg('НОЧНОЙ РЕЙД!', 3); sfx('siren'); for (let i = 0; i < 6; i++) spawnUnit('red', pick(['tank', 'rogue', 'rogue', 'archer'])); }
+  if (!night) m.raided = false;
+}
+function bossReward() { S.diamonds += 3; bump('bosses'); msg('БОСС УНИЧТОЖЕН! +3 алмаза', 3); sfx('ach'); saveGame(); }
+function bossDefeated(src) {
+  if (src !== 'player' && src !== 'blue') return;
+  earn(400); bossReward(); if (NET.role === 'host') netBroadcast({ t: 'boss' });
+}
+
+/* ---------- турели у своей башни ---------- */
+const TURRET_SLOTS = [[-9, -98], [9, -98], [-14, -104], [14, -104], [-7, -90], [7, -90]];
+let turretLv = S.turrets;
+const turretObj = [];
+function buildTurret(i) {
+  if (turretObj[i]) { scene.remove(turretObj[i].g); turretObj[i] = null; }
+  const lvl = turretLv[i]; if (!lvl) return;
+  const g = new THREE.Group(), head = new THREE.Group(); box(g, 1.6, .8, 1.6, hsl(210, .3, .3), 0, .4, 0);
+  head.position.y = 1.2; box(head, 1, .7, 1, hsl(210, .6, .5)); box(head, .25, .25, 1.5, hsl(0, 0, .15), 0, .05, .9);
+  for (let k = 0; k < lvl; k++) box(g, .25, .25, .12, hsl(50, 1, .6), -.4 + k * .4, .85, .82);
+  g.add(head); g.position.set(TURRET_SLOTS[i][0], 0, TURRET_SLOTS[i][1]); scene.add(g); turretObj[i] = { g, head, cd: rnd(0, .5) };
+}
+function syncTurrets(levels) {
+  if (!levels) return; if (turretLv === S.turrets) { turretLv = [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 6; i++) buildTurret(i); }
+  for (let i = 0; i < 6; i++) if (turretLv[i] !== levels[i]) { turretLv[i] = levels[i]; buildTurret(i); }
+}
+function turretsUpdate(dt) {
+  turretObj.forEach((t, i) => {
+    if (!t) return; t.cd -= dt;
+    let tgt = null, best = 28;
+    for (const u of units) if (u.team === 'red' && u.alive) { const d = dist2(t.g.position, u.g.position); if (d < best) { best = d; tgt = u; } }
+    if (!tgt) return;
+    t.head.rotation.y = Math.atan2(tgt.g.position.x - t.g.position.x, tgt.g.position.z - t.g.position.z);
+    if (t.cd <= 0) {
+      t.cd = .6; tracer(new THREE.Vector3(t.g.position.x, 1.3, t.g.position.z), new THREE.Vector3(tgt.g.position.x, 1, tgt.g.position.z), false, .08);
+      hurtMob(tgt, 8 + 7 * turretLv[i], 'blue');
+    }
+  });
+}
+function buyTurret(i) {
+  const l = S.turrets[i]; if (l >= 3 || !pay(l ? 200 * l : 150)) return;
+  S.turrets[i] = l + 1; buildTurret(i); sfx('door'); saveGame();
+}
+function defenseRows(rows) {
+  if (NET.role === 'guest') { rows.push(['Турели строит хост комнаты', null]); return; }
+  TURRET_SLOTS.forEach((p, i) => {
+    const l = S.turrets[i];
+    if (!l) rows.push(['Построить турель №' + (i + 1) + ' - 150', () => buyTurret(i)]);
+    else if (l >= 3) rows.push(['Турель №' + (i + 1) + ' (ур. 3, макс.)', null]);
+    else rows.push(['Улучшить турель №' + (i + 1) + ' до ур. ' + (l + 1) + ' - ' + 200 * l, () => buyTurret(i)]);
+  });
+}
+
+/* ---------- мотоцикл ---------- */
+function buildBike(cfg, g, col) {
+  for (const z of [-.8, .8]) { box(g, .18, .8, .8, hsl(0, 0, .07), 0, .4, z); box(g, .22, .35, .35, hsl(0, 0, .6), 0, .4, z); }
+  const body = box(g, .45, .35, 1.5, col, 0, .78, 0); box(g, .4, .2, .5, hsl(0, 0, .1), 0, 1.02, -.35);
+  box(g, .9, .08, .08, hsl(0, 0, .2), 0, 1.3, .6); box(g, .1, .6, .1, hsl(0, 0, .5), 0, 1.0, .65); box(g, .22, .16, .1, hsl(55, 1, .6), 0, 1.05, .82);
+  return { g, body, cfg };
+}
+
+/* ---------- новые задания: погоня, оборона, посылки ---------- */
+function extMission(q) {
+  if (q.kind === 'chase') { q.reward = 220; q.title = 'Догони угонщика'; q.timeLeft = 60; spawnThief(q); return true; }
+  if (q.kind === 'defend') { q.reward = 260; q.title = 'Удержи башню (потери < 300)'; q.timeLeft = 90; q.hp0 = towers.blue.hp; return true; }
+  if (q.kind === 'drops') { q.goal = 2; q.reward = 150; q.title = 'Подбери посылки'; return true; }
+  return false;
+}
+function extMissionLine(q) {
+  if (q.kind === 'chase') { const t = q.target; return q.title + ' (' + (t && t.alive ? Math.round(dist2(playerPos(), t.g.position)) : 0) + ' м, ' + Math.max(0, Math.ceil(q.timeLeft)) + ' с) +' + q.reward; }
+  if (q.kind === 'defend') return q.title + ': ' + Math.max(0, Math.ceil(q.timeLeft)) + ' с +' + q.reward;
+  return '';
+}
+function spawnThief(q) {
+  const m = makeTraffic(3, clamp(playerPos().z + 35, -90, 70), 1, 'sport', 0xff2222);
+  m.thief = true; m.hp = m.maxHp = 170; setBar(m); m.onHit = null; q.target = m;
+  m.marker = beam(0, 0, 0xff5533); m.marker.position.set(0, 45, 0); m.g.add(m.marker);
+  m.update = (dt) => { m.sp += (14 - m.sp) * Math.min(1, dt); m.g.position.z += m.sp * dt; m.g.position.x = 3 + Math.sin(R.t * 2) * 1.2; };
+  m.onDeath = (src) => { if (m.marker) m.g.remove(m.marker); if (src === 'player' || src === 'blue') completeMission(q); else failMission(q, 'Угонщик ушёл'); };
+}
+function failMission(q, why) {
+  const i = missions.indexOf(q); if (i < 0) return; missions.splice(i, 1);
+  if (q.target && q.target.alive) removeMob(q.target); msg(why + ' - задание провалено', 2.5); later(newMission, 3);
+}
+function missionsExt(dt) {
+  for (const q of missions.slice()) {
+    if (q.kind === 'chase') { q.timeLeft -= dt; const t = q.target; if (t && t.alive && (q.timeLeft <= 0 || t.g.position.z > HALF_Z - 6)) failMission(q, 'Угонщик скрылся'); }
+    else if (q.kind === 'defend') { q.timeLeft -= dt; if (q.hp0 - towers.blue.hp >= 300) failMission(q, 'Башне досталось слишком сильно'); else if (q.timeLeft <= 0) completeMission(q); }
+  }
+}
+
+/* ---------- воздушные посылки (свои у каждого игрока) ---------- */
+const drops = []; let dropT = 45;
+function spawnDrop() {
+  const pp = playerPos(); let x = 0, z = 0, ok = false;
+  for (let k = 0; k < 20 && !ok; k++) { const a = rnd(0, 6.28), r = rnd(18, 50); x = clamp(pp.x + Math.cos(a) * r, -HALF_X + 3, HALF_X - 3); z = clamp(pp.z + Math.sin(a) * r, -HALF_Z + 6, HALF_Z - 6); ok = !inSolid(x, z); }
+  if (!ok) return null;
+  const g = new THREE.Group(); box(g, 1.4, 1.1, 1.4, hsl(28, .6, .35), 0, .55, 0); box(g, 1.5, .16, 1.5, hsl(50, .9, .6), 0, 1.12, 0);
+  const chute = sph(g, 4, hsl(0, .8, .55), 0, 4.5, 0);
+  const lamp = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffee33, transparent: true, opacity: .4 })); lamp.scale.set(.5, 60, .5); lamp.position.y = 31; g.add(lamp);
+  g.position.set(x, 60, z); scene.add(g); const d = { g, chute, x, z, y: 60, landed: false, life: 90 }; drops.push(d);
+  msg('Воздушная посылка! Ищи жёлтый луч', 3); sfx('pickup'); return d;
+}
+function pickupDrop() {
+  const r = Math.random(); sfx('pickup'); haptic('medium'); bump('drops'); missionEvent('drops');
+  if (r < .35) { for (const n of S.owned) if (WEAPONS[n]) S.ammo[n].reserve = WEAPONS[n].mag * 5; S.grenades = GRENADE_MAX; msg('Посылка: патроны и гранаты!', 2.5); }
+  else if (r < .68) { const v = rint(200, 500); S.santy += v; msg('Посылка: +' + v + ' сантов', 2.5); }
+  else if (r < .9) { S.hp = S.maxHp; msg('Посылка: здоровье восстановлено!', 2.5); }
+  else { S.diamonds += 1; msg('Посылка: +1 алмаз!', 2.5); }
+}
+function dropsUpdate(dt) {
+  dropT -= dt; if (dropT <= 0 && !R.over) { dropT = rnd(60, 100); if (drops.length < 2) spawnDrop(); }
+  const pp = playerPos();
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    if (!d.landed) { d.y = Math.max(0, d.y - 9 * dt); d.g.position.y = d.y; if (d.y === 0) { d.landed = true; d.g.remove(d.chute); } }
+    else d.life -= dt;
+    if (d.landed && !R.dead && dist2(pp, d) < 3.4) { pickupDrop(); scene.remove(d.g); drops.splice(i, 1); }
+    else if (d.life <= 0) { scene.remove(d.g); drops.splice(i, 1); }
+  }
+}
+
+/* ---------- погода: ясно, дождь, туман ---------- */
+const RAIN_N = 700, rainArr = new Float32Array(RAIN_N * 3), rainGeo = new THREE.BufferGeometry();
+for (let i = 0; i < RAIN_N; i++) { rainArr[i * 3] = rnd(-30, 30); rainArr[i * 3 + 1] = rnd(0, 25); rainArr[i * 3 + 2] = rnd(-30, 30); }
+rainGeo.setAttribute('position', new THREE.Float32BufferAttribute(rainArr, 3));
+const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaabbdd, size: 2.2, sizeAttenuation: false, transparent: true, opacity: .55 }));
+rain.visible = false; rain.frustumCulled = false; scene.add(rain);
+const WEATHER = { state: 'clear', t: 70 };
+function weatherUpdate(dt) {
+  WEATHER.t -= dt;
+  if (WEATHER.t <= 0) { WEATHER.state = pick(['clear', 'clear', 'rain', 'fog']); WEATHER.t = rnd(50, 100); if (WEATHER.state === 'rain') msg('Начался дождь', 2); if (WEATHER.state === 'fog') msg('Опустился туман', 2); }
+  let near = 110, far = [200, 300, 420][S.set.quality];
+  if (WEATHER.state === 'rain') { near = 50; far = Math.min(far, 210); }
+  if (WEATHER.state === 'fog') { near = 15; far = Math.min(far, 120); }
+  const f = scene.fog; if (f && f.far !== undefined) { const k = Math.min(1, dt * .8); f.near += (near - f.near) * k; f.far += (far - f.far) * k; }
+  const wet = WEATHER.state === 'rain'; rain.visible = wet; rainSound(wet && !R.over);
+  if (!wet) return;
+  rain.position.set(camera.position.x, 0, camera.position.z);
+  const attr = rainGeo.attributes && rainGeo.attributes.position, a = attr ? attr.array : rainArr;
+  for (let i = 0; i < RAIN_N; i++) { a[i * 3 + 1] -= 32 * dt; if (a[i * 3 + 1] < 0) a[i * 3 + 1] += 25; }
+  if (attr) attr.needsUpdate = true;
+}
+
+/* ---------- общий цикл дополнений ---------- */
+function extUpdate(dt) {
+  if (!R.levelChosen) return;
+  if (ext.startT === null) ext.startT = R.t;
+  if (!ext.tutShown && !S.tutDone) { ext.tutShown = true; startTutorial(); }
+  weatherUpdate(dt); dropsUpdate(dt); engineUpdate(); musicUpdate();
+  if (NET.role !== 'guest') { missionsExt(dt); turretsUpdate(dt); }
+}
+function extInit() {
+  applySettings();
+  for (let i = 0; i < 6; i++) buildTurret(i);
+  ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, audioInit));
+  $('pSettings').addEventListener('click', () => openExt('Настройки', renderSettings));
+  $('endShare').addEventListener('click', () => shareText(ext.lastResult || 'Играю в City Wars 3D - присоединяйся!'));
+  if (START_PARAM.indexOf('r_') === 0 && !S.refClaimed && START_PARAM !== 'r_' + UID) { S.refClaimed = true; S.diamonds += 5; ext.note = 'Бонус за приглашение: +5 алмазов!'; saveGame(); }
+}
+
 /* ======================= старт ======================= */
 makeTower('blue'); makeTower('red');
 makePlayerCar(4, -96, 'sedan', hsl(8, .9, .5), 0); makePlayerCar(-4, -88, 'suv', hsl(130, .7, .35), 0);
 makePlayerCar(5, -30, 'sport', hsl(50, .9, .55), 0); makePlayerCar(-5, 40, 'truck', hsl(210, .8, .45), Math.PI);
+makePlayerCar(-7, -94, 'bike', hsl(0, .9, .5), 0);
 makePlayerFig(); applyUpgrades(true);
 for (let i = 0; i < 16; i++) spawnCivilian();
 for (let i = 0; i < 6; i++) spawnTraffic();
 for (let i = 0; i < 3; i++) newMission();
-renderMenu(); showOverlay('menu');
+extInit(); renderMenu(); showOverlay('menu');
 if (START_PARAM && /^[A-Za-z0-9]{4,8}$/.test(START_PARAM)) { NET.pendingCode = START_PARAM.toUpperCase(); renderLobby(); showOverlay('lobby'); joinRoom(NET.pendingCode); }
 $('endBtn').addEventListener('click', () => location.reload());
-window.__cw = { NET, hostCreateRoom, joinRoom, lobbyReady, hostStart, renderLobby, renderDia, renderMenu, buyDup, exchangeDia, finishGame, nearestP, applySnapshot, buildSnapshot, chooseLevel, DIFFS, endGame, stick, keys, S, R, P, mobs, units, missions, step, towers, playerCars, input, selectSlot, equipGrenade, fire, enterCar, exitCar, hurtPlayer, buyWeapon, buyUpgrade, buyIncome, buySkin, buyWskin, renderShop, setMenu, setPause, saveGame, loadGame, killMob, hurtMob, makeCivilian, spawnUnit, completeMission, createMission, missionEvent };
+window.__cw = { sfx, audioInit, bump, claimDaily, dailyInfo, buyTurret, turretsUpdate, turretObj, spawnDrop, drops, spawnUnit, ext, openExt, closeExt, renderSettings, renderAch, renderRecords, WEATHER, weatherUpdate, bossDefeated, UNIT_TYPES, NET, hostCreateRoom, joinRoom, lobbyReady, hostStart, renderLobby, renderDia, renderMenu, buyDup, exchangeDia, finishGame, nearestP, applySnapshot, buildSnapshot, chooseLevel, DIFFS, endGame, stick, keys, S, R, P, mobs, units, missions, step, towers, playerCars, input, selectSlot, equipGrenade, fire, enterCar, exitCar, hurtPlayer, buyWeapon, buyUpgrade, buyIncome, buySkin, buyWskin, renderShop, setMenu, setPause, saveGame, loadGame, killMob, hurtMob, makeCivilian, spawnUnit, completeMission, createMission, missionEvent };
 requestAnimationFrame(frame);
